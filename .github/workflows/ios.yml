@@ -1,0 +1,40 @@
+name: iOS build (unsigned IPA)
+
+# Runs only by hand or on a "build-*" tag: macOS minutes in a private repo are limited.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['build-*']
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Build without signing
+        run: |
+          WS=$(ls -d ios/*.xcworkspace)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tail -n 200
+          exit ${PIPESTATUS[0]}
+      - name: Pack IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry SzkolaPlus.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SzkolaPlus-unsigned-ipa
+          path: SzkolaPlus.ipa
+          retention-days: 14
