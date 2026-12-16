@@ -9,9 +9,8 @@ import { backend, DEMO } from './backend';
 import type { Mailbox, Snapshot } from './librus/api';
 import { LibrusError, type ErrorKind } from './librus/http';
 import type { FullMessage, MessageItem } from './librus/parse';
+import { CREDENTIALS_KEY, SNAPSHOT_KEY, disableNotifications, enableNotifications, setBadge } from './notify';
 
-const CREDENTIALS_KEY = 'librus.credentials';
-const SNAPSHOT_KEY = 'snapshot.v1';
 const SEEN_KEY = 'seenGrades.v1';
 const REFRESH_AFTER_MS = 5 * 60 * 1000;
 
@@ -30,6 +29,8 @@ interface AppValue {
   loading: boolean;
   problem: ErrorKind | null;
   seenGrades: Set<number>;
+  // null: not known yet, or no notifications on this platform.
+  notifications: boolean | null;
   tab: number;
   stack: Route[];
   signIn: (username: string, password: string) => Promise<ErrorKind | null>;
@@ -37,6 +38,7 @@ interface AppValue {
   refresh: () => Promise<void>;
   markGradesSeen: () => void;
   markMessageRead: (id: string) => void;
+  markNoticeRead: (id: string) => void;
   setTab: (tab: number) => void;
   push: (route: Route) => void;
   pop: () => void;
@@ -61,6 +63,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<ErrorKind | null>(null);
   const [seenGrades, setSeenGrades] = useState<Set<number>>(new Set());
+  const [notifications, setNotifications] = useState<boolean | null>(null);
   const [tab, setTabState] = useState(0);
   const [stack, setStack] = useState<Route[]>([]);
   const busy = useRef(false);
@@ -75,6 +78,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const fresh = await backend.loadSnapshot();
       setSnapshot(fresh);
       setProblem(null);
+      setBadge(fresh.messages.unread);
       // The very first load: everything already there counts as seen.
       setSeenGrades((seen) => {
         if (snapshotRef.current !== null || seen.size) return seen;
@@ -121,6 +125,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, [refresh]);
 
+  useEffect(() => {
+    if (phase === 'ready') void enableNotifications().then(setNotifications);
+  }, [phase]);
+
   // Coming back to the app after a while: load fresh data.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -138,6 +146,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       loading,
       problem,
       seenGrades,
+      notifications,
       tab,
       stack,
       refresh,
@@ -158,6 +167,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return null;
       },
       signOut: async () => {
+        await disableNotifications();
         await backend.logout();
         await SecureStore.deleteItemAsync(CREDENTIALS_KEY).catch(() => undefined);
         await AsyncStorage.multiRemove([SNAPSHOT_KEY, SEEN_KEY]);
@@ -185,6 +195,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           };
         });
       },
+      // Shown as read at once; Librus is told in the background, and the next
+      // refresh brings the true state either way.
+      markNoticeRead: (id) => {
+        void backend.markNoticeRead(id).catch(() => undefined);
+        setSnapshot((s) => (s ? { ...s, notices: s.notices.map((n) => (n.id === id ? { ...n, wasRead: true } : n)) } : s));
+      },
       setTab: (next) => {
         setStack([]);
         setTabState(next);
@@ -192,7 +208,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       push: (route) => setStack((s) => [...s, route]),
       pop: () => setStack((s) => s.slice(0, -1)),
     }),
-    [phase, username, snapshot, loading, problem, seenGrades, tab, stack, refresh],
+    [phase, username, snapshot, loading, problem, seenGrades, notifications, tab, stack, refresh],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

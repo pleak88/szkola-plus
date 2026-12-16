@@ -91,7 +91,7 @@ export function AttendanceScreen() {
 
 export function NoticesScreen() {
   const th = useTheme();
-  const { snapshot } = useApp();
+  const { snapshot, markNoticeRead } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const notices = [...(snapshot?.notices ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate));
   return (
@@ -101,7 +101,10 @@ export function NoticesScreen() {
       <View style={s.list}>
         {notices.length === 0 ? <Txt style={{ color: th.ink2, margin: 6 }}>{t.noNotices}</Txt> : null}
         {notices.map((n) => (
-          <Card key={n.id} onPress={() => setOpen(open === n.id ? null : n.id)} style={{ paddingVertical: 14, paddingHorizontal: 16 }}>
+          <Card key={n.id} onPress={() => {
+              setOpen(open === n.id ? null : n.id);
+              if (!n.wasRead) markNoticeRead(n.id);
+            }} style={{ paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {n.wasRead ? null : <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: th.accent }} />}
               <Txt style={[s.title, { flex: 1 }]}>{n.subject}</Txt>
@@ -117,7 +120,7 @@ export function NoticesScreen() {
 
 export function SettingsScreen() {
   const th = useTheme();
-  const { snapshot, username, signOut } = useApp();
+  const { snapshot, username, signOut, notifications } = useApp();
   const row = (label: string, value: string, first = false) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52, borderTopWidth: first ? 0 : 1, borderTopColor: th.line }}>
       <Txt style={{ fontSize: 16, fontWeight: '600' }}>{label}</Txt>
@@ -136,7 +139,10 @@ export function SettingsScreen() {
         {row(t.language, t.polish)}
       </Card>
       <Label>{t.data}</Label>
-      <Card style={box}>{row(t.lastSync, synced, true)}</Card>
+      <Card style={box}>
+        {row(t.lastSync, synced, true)}
+        {notifications === null ? null : row(t.notifications, notifications ? t.notifOn : t.notifOff)}
+      </Card>
       <Label>{t.account}</Label>
       <Card style={box}>
         {row(t.loginUser, username, true)}

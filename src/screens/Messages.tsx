@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { backend } from '../backend';
 import { initials, when } from '../dates';
+import { shareFile } from '../files';
 import { t } from '../i18n';
 import type { Mailbox } from '../librus/api';
 import { LibrusError } from '../librus/http';
@@ -109,8 +110,9 @@ export function Messages() {
 export function MessageView({ route }: { route: Extract<Route, { name: 'message' }> }) {
   const th = useTheme();
   const insets = useSafeAreaInsets();
-  const { push, markMessageRead } = useApp();
+  const { push, pop, markMessageRead } = useApp();
   const [full, setFull] = useState<FullMessage | null>(null);
+  const [file, setFile] = useState<{ id: string; failed: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   const { mailbox, item } = route;
 
@@ -127,6 +129,30 @@ export function MessageView({ route }: { route: Extract<Route, { name: 'message'
   }, [mailbox, item.id, markMessageRead]);
 
   useEffect(load, [load]);
+
+  const download = async (attachment: { id: string; filename: string }) => {
+    if (file && !file.failed) return;
+    setFile({ id: attachment.id, failed: false });
+    try {
+      await shareFile(attachment.filename, await backend.downloadAttachment(attachment.id, item.id));
+      setFile(null);
+    } catch {
+      setFile({ id: attachment.id, failed: true });
+    }
+  };
+
+  const withdraw = () =>
+    Alert.alert(t.withdraw, t.withdrawConfirm, [
+      { text: t.cancel, style: 'cancel' },
+      {
+        text: t.withdraw,
+        style: 'destructive',
+        onPress: () => void backend.withdrawMessage(item.id).then(
+          () => Alert.alert(t.withdrawnTitle, undefined, [{ text: t.ok, onPress: pop }]),
+          () => Alert.alert(t.withdrawFailed, t.loadFailedText),
+        ),
+      },
+    ]);
 
   const who = mailbox === 'outbox' ? item.receiver || (full?.receivers ?? []).join(', ') : item.sender;
   const canReply = mailbox !== 'outbox' && full !== null && full.senderId !== null && !full.noReply;
@@ -153,12 +179,19 @@ export function MessageView({ route }: { route: Extract<Route, { name: 'message'
           <>
             <Txt selectable style={{ paddingHorizontal: 20, paddingTop: 18, fontSize: 16, lineHeight: 24, fontWeight: '400' }}>{full.content}</Txt>
             {full.attachments.map((a) => (
-              <Card key={a.id} style={{ marginHorizontal: 16, marginTop: 14, paddingHorizontal: 14, height: 62, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Card key={a.id} onPress={() => void download(a)} style={{ marginHorizontal: 16, marginTop: 14, paddingHorizontal: 14, height: 62, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Tile cat="t" icon="attach" size={42} />
                 <Txt numberOfLines={1} style={{ flex: 1, fontWeight: '700' }}>{a.filename}</Txt>
+                {file?.id === a.id && !file.failed ? <ActivityIndicator color={th.accent} /> : <Ionicons name="download-outline" size={20} color={th.accent} />}
               </Card>
             ))}
-            {full.attachments.length ? <Txt style={{ marginHorizontal: 20, marginTop: 10, fontSize: 13, color: th.ink3 }}>{t.attachmentsLater}</Txt> : null}
+            {file?.failed ? <Txt style={{ marginHorizontal: 20, marginTop: 10, fontSize: 13, color: th.cat.t.fg }}>{t.attachmentFailed}</Txt> : null}
+            {full.withdrawn ? <Txt style={{ marginHorizontal: 20, marginTop: 18, fontSize: 13, color: th.ink3 }}>{t.withdrawnTitle}</Txt> : null}
+            {mailbox === 'outbox' && full.canWithdraw && !full.withdrawn ? (
+              <Pressable onPress={withdraw} hitSlop={8} style={{ marginHorizontal: 20, marginTop: 22 }}>
+                <Txt style={{ color: th.cat.t.fg, fontWeight: '700' }}>{t.withdraw}</Txt>
+              </Pressable>
+            ) : null}
             {mailbox !== 'outbox' && !canReply ? <Txt style={{ marginHorizontal: 20, marginTop: 18, fontSize: 13, color: th.ink3 }}>{t.noReply}</Txt> : null}
           </>
         )}

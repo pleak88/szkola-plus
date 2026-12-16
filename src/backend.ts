@@ -17,6 +17,9 @@ const real = {
   loadRecipientGroups: api.loadRecipientGroups,
   loadRecipients: api.loadRecipients,
   sendMessage: api.sendMessage,
+  downloadAttachment: api.downloadAttachment,
+  withdrawMessage: api.withdrawMessage,
+  markNoticeRead: api.markNoticeRead,
 };
 
 export const backend: typeof real = DEMO ? demo.backend : real;

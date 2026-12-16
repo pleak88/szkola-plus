@@ -8,7 +8,7 @@
 // Nothing in this file logs credentials, cookies or response bodies.
 import { NativeModules } from 'react-native';
 
-import type { Json } from './parse';
+import { obj, text as str, type Json } from './parse';
 
 const SYNERGIA = 'https://synergia.librus.pl';
 const PORTAL_LOGIN_URL = `${SYNERGIA}/loguj/portalRodzina`;
@@ -18,6 +18,9 @@ const AUTH_URL = 'https://api.librus.pl/OAuth/Authorization?client_id=46';
 export const DATA_URL = `${SYNERGIA}/gateway/api/2.0`;
 const MESSAGES_BOOTSTRAP_URL = `${SYNERGIA}/wiadomosci3`;
 export const MESSAGES_URL = 'https://wiadomosci.librus.pl/api';
+const SANDBOX = 'https://sandbox.librus.pl/';
+const SANDBOX_URL = `${SANDBOX}index.php`;
+const KEY_RE = /singleUseKey=([0-9A-Za-z_-]+)/;
 
 const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36';
 const LOGIN_HEADERS = {
@@ -191,7 +194,7 @@ async function request(url: string, options: RequestOptions = {}): Promise<Json>
     if (options.lenient && response.status < 400) return {};
     throw new LibrusError('unexpected', `Non-JSON answer (HTTP ${response.status}).`, response.status >= 400 ? response.status : undefined);
   }
-  if (response.status >= 400) throw new LibrusError('unexpected', `HTTP ${response.status}.`, response.status);
+  if (response.status >= 400) throw new LibrusError('unexpected', `HTTP ${response.status} ${str(obj(data).Code)}`, response.status);
   if (Array.isArray(data) && options.arrayKey) return { [options.arrayKey]: data };
   if (data === null || typeof data !== 'object' || Array.isArray(data)) {
     if (options.lenient) return {};
@@ -216,6 +219,10 @@ export function getData(endpoint: string, params?: Record<string, string>): Prom
     ? `?${Object.keys(params).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join('&')}`
     : '';
   return withSession(() => request(`${DATA_URL}/${endpoint}${query}`));
+}
+
+export function postData(endpoint: string): Promise<Json> {
+  return withSession(() => request(`${DATA_URL}/${endpoint}`, { method: 'POST', lenient: true }));
 }
 
 // The messages subsystem needs its own cookie, set by one visit to
@@ -253,6 +260,79 @@ export async function postMessage(path: string, json: Json): Promise<{ sent: boo
     const refused = e !== null && (e.kind === 'session' || (e.status !== undefined && e.status >= 400 && e.status < 500));
     return { sent: refused ? false : null, payload: {} };
   }
+}
+
+const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
+async function fileFrom(response: Response): Promise<Uint8Array | null> {
+  if (response.status !== 200 || (response.headers.get('Content-Type') ?? '').includes('text/html')) return null;
+  const r = response as Response & { bytes?: () => Promise<Uint8Array> };
+  try {
+    return r.bytes ? await r.bytes() : new Uint8Array(await response.arrayBuffer());
+  } catch {
+    throw new LibrusError('network', 'The file was cut off.');
+  }
+}
+
+// The sandbox's key flow, as its own page does it: open the page, ask
+// CSCheckKey until the file is ready, then CSDownload. null = the sandbox
+// gave up on this key (a fresh link may work).
+async function keyFile(link: string, key: string): Promise<Uint8Array | null> {
+  const headers = { Referer: link };
+  await body(await raw(link, { headers }));
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const checked = await raw(`${SANDBOX_URL}?action=CSCheckKey`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `singleUseKey=${key}`,
+    });
+    let status: unknown;
+    try {
+      status = (JSON.parse(await body(checked)) as Json).status;
+    } catch {
+      status = undefined;
+    }
+    if (status === 'ready') {
+      const file = await fileFrom(await raw(`${SANDBOX_URL}?action=CSDownload&singleUseKey=${key}`, { headers }));
+      if (!file) throw new LibrusError('unexpected', 'The sandbox said ready but sent no file.');
+      return file;
+    }
+    if (status !== 'not_downloaded_yet') return null;
+    if (attempt < 14) await sleep(attempt < 3 ? 3 : 10);
+  }
+  throw new LibrusError('unexpected', 'The file was not ready in time.');
+}
+
+// One attachment of a message the user has already opened. Librus gives a
+// link to its file sandbox; only an https://sandbox.librus.pl/ link is
+// followed. The sandbox asks to wait 5 s and then 10 s between tries.
+export async function downloadMessageAttachment(attachmentId: string, messageId: string): Promise<Uint8Array> {
+  for (let round = 0; round < 3; round++) {
+    const payload = await getMessages(`attachments/${encodeURIComponent(attachmentId)}/messages/${encodeURIComponent(messageId)}`);
+    const link = str(obj(payload.data).downloadLink);
+    if (!link.startsWith(SANDBOX)) throw new LibrusError('unexpected', 'No download link inside the sandbox.');
+    let key = KEY_RE.exec(link)?.[1];
+    let keyLink = link;
+    if (!key) {
+      const headers = { Referer: link };
+      await body(await raw(link, { headers }));
+      for (let attempt = 0; attempt < 5 && !key; attempt++) {
+        const response = await raw(`${link}/get`, { headers });
+        const file = await fileFrom(response);
+        if (file) return file;
+        // iOS follows a redirect itself: the key is then in the final address
+        // or in the page it leads to.
+        key = (KEY_RE.exec(response.url) ?? KEY_RE.exec(await body(response)))?.[1];
+        if (!key && attempt < 4) await sleep(attempt === 0 ? 5 : 10);
+      }
+      if (!key) throw new LibrusError('unexpected', 'The file was not ready in time.');
+      keyLink = `${SANDBOX_URL}?action=CSTryToDownload&singleUseKey=${key}`;
+    }
+    const file = await keyFile(keyLink, key);
+    if (file) return file;
+    await sleep(2);
+  }
+  throw new LibrusError('unexpected', 'The sandbox could not prepare the file.');
 }
 
 export async function logout(): Promise<void> {

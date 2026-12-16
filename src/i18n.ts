@@ -70,7 +70,11 @@ const pl = {
   reply: 'Odpowiedz',
   noReply: 'Na tę wiadomość nie można odpowiedzieć.',
   to: 'Do',
-  attachmentsLater: 'Załączniki można na razie pobrać na stronie Librus.',
+  attachmentFailed: 'Nie udało się pobrać pliku. Spróbuj ponownie za chwilę.',
+  withdraw: 'Wycofaj wiadomość',
+  withdrawConfirm: 'Odbiorca nie będzie mógł jej już przeczytać.',
+  withdrawnTitle: 'Wiadomość wycofana',
+  withdrawFailed: 'Nie udało się wycofać wiadomości',
   newMessage: 'Nowa wiadomość',
   cancel: 'Anuluj',
   send: 'Wyślij',
@@ -120,6 +124,13 @@ const pl = {
   logout: 'Wyloguj i usuń dane z telefonu',
   logoutConfirm: 'Hasło i zapisane dane zostaną usunięte z tego telefonu.',
   klass: 'klasa',
+  notifications: 'Powiadomienia',
+  notifOn: 'Włączone',
+  notifOff: 'Wyłączone w iPhonie',
+  notifGrade: 'Nowa ocena',
+  notifMessage: 'Nowa wiadomość',
+  notifNotice: 'Nowe ogłoszenie',
+  notifEvent: 'Nowy sprawdzian lub wydarzenie',
 };
 
 export const t = pl;

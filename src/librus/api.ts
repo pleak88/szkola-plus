@@ -1,7 +1,7 @@
 // What the screens call: one snapshot of everything shown on the main tabs,
 // and the message operations. Each section is read independently, so one
 // endpoint a school has switched off does not empty the whole app.
-import { LibrusError, getData, getMessages, postMessage } from './http';
+import { LibrusError, downloadMessageAttachment, getData, getMessages, postData, postMessage } from './http';
 import * as p from './parse';
 import type { Assignment, Attendance, FullMessage, Grade, Json, Lesson, MessageItem, Notice, Recipient, SchoolEvent } from './parse';
 
@@ -134,4 +134,25 @@ export async function sendMessage(accountIds: string[], topic: string, text: str
   const result = await postMessage(replyTo === undefined ? 'messages' : 'messages/reply', body);
   if (result.sent !== true) return result.sent;
   return p.sendAccepted(result.payload) ? true : null;
+}
+
+export function downloadAttachment(attachmentId: string, messageId: string): Promise<Uint8Array> {
+  return downloadMessageAttachment(attachmentId, messageId);
+}
+
+// Only offered while Librus allows it for the message (`canWithdraw`).
+export async function withdrawMessage(id: string): Promise<void> {
+  if (!/^\d+$/.test(id)) throw new LibrusError('unexpected', 'Bad message id.');
+  await getMessages(`messages/${id}/withdrawal`, { method: 'PUT', lenient: true });
+}
+
+// The same as opening the notice in Librus. A notice that is already read
+// answers HTTP 400 InvalidRequest, which counts as done.
+export async function markNoticeRead(id: string): Promise<void> {
+  try {
+    await postData(`SchoolNotices/MarkAsRead/${encodeURIComponent(id)}`);
+  } catch (err) {
+    if (err instanceof LibrusError && err.status === 400 && err.message.includes('InvalidRequest')) return;
+    throw err;
+  }
 }

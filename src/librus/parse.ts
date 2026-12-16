@@ -90,6 +90,8 @@ export interface FullMessage {
   attachments: { id: string; filename: string }[];
   receivers: string[];
   noReply: boolean;
+  canWithdraw: boolean;
+  withdrawn: boolean;
 }
 
 export interface Recipient {
@@ -558,6 +560,8 @@ export function parseMessage(payload: Json, id: string): FullMessage | null {
       .map((r) => `${text(r.firstName)} ${text(r.lastName)}`.trim())
       .filter(Boolean),
     noReply: flag(data.noReply),
+    canWithdraw: flag(data.enableMessageWithdrawn),
+    withdrawn: flag(data.isMessageWithdrawn),
   };
 }
 

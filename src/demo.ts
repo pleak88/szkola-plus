@@ -72,7 +72,7 @@ const snapshot = (): Snapshot => ({
 const full: FullMessage = {
   id: '1', sender: 'Marta Kowalczyk', senderId: '4711', topic: 'Wycieczka do Centrum Nauki: zgoda rodziców',
   content: 'Szanowni Państwo,\n\nw piątek klasa 6b jedzie do Centrum Nauki. Wyjazd spod szkoły o 8:15, powrót około 14:30.\n\nProszę o wypełnienie zgody z załącznika i przekazanie jej przez dziecko do środy.\n\nZ poważaniem\nMarta Kowalczyk',
-  sendDate: `${today} 09:15:00`, attachments: [{ id: '9', filename: 'zgoda_wycieczka.pdf' }], receivers: [], noReply: false,
+  sendDate: `${today} 09:15:00`, attachments: [{ id: '9', filename: 'zgoda_wycieczka.pdf' }], receivers: [], noReply: false, canWithdraw: false, withdrawn: false,
 };
 
 export const backend = {
@@ -81,11 +81,14 @@ export const backend = {
   setCredentials: (_value: { username: string; password: string } | null) => {},
   loadSnapshot: async () => snapshot(),
   listMessages: async (mailbox: string) => (mailbox === 'inbox' ? inbox : mailbox === 'outbox' ? [{ ...inbox[2], id: '8', receiver: 'Marta Kowalczyk', topic: 'Re: Lektura na styczeń', read: true }] : []),
-  openMessage: async (_mailbox: string, id: string): Promise<FullMessage | null> => ({ ...full, id }),
+  openMessage: async (mailbox: string, id: string): Promise<FullMessage | null> => ({ ...full, id, canWithdraw: mailbox === 'outbox' }),
   loadRecipientGroups: async () => [{ id: 'tutors', name: 'Wychowawca' }, { id: 'teachers', name: 'Nauczyciele' }],
   loadRecipients: async (group: { id: string; name: string }) => [
     { accountId: '4711', name: 'Kowalczyk Marta', group: group.id, groupName: group.name },
     ...(group.id === 'teachers' ? [{ accountId: '4712', name: 'Nowicki Adam', group: group.id, groupName: group.name }] : []),
   ],
   sendMessage: async (_ids: string[], _topic: string, _text: string, _replyTo?: string): Promise<boolean | null> => null,
+  downloadAttachment: async (_attachmentId: string, _messageId: string) => new Uint8Array(),
+  withdrawMessage: async (_id: string) => {},
+  markNoticeRead: async (_id: string) => {},
 };
