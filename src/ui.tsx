@@ -1,0 +1,271 @@
+// Shared building blocks of the screens: text, cards, rows, the tab bar.
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import React from 'react';
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { t } from './i18n';
+import { useApp } from './store';
+import { FONT, useTheme, type Cat } from './theme';
+
+export type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+export function Txt({ style, ...rest }: TextProps) {
+  const th = useTheme();
+  return <Text {...rest} style={[{ color: th.ink, fontFamily: FONT, fontSize: 15, fontWeight: '500' }, style]} />;
+}
+
+export function Background({ children }: { children: React.ReactNode }) {
+  const th = useTheme();
+  return (
+    <LinearGradient colors={th.bg} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ flex: 1 }}>
+      {children}
+    </LinearGradient>
+  );
+}
+
+export function Card({ style, children, onPress }: { style?: StyleProp<ViewStyle>; children: React.ReactNode; onPress?: () => void }) {
+  const th = useTheme();
+  const base: ViewStyle = {
+    backgroundColor: th.card,
+    borderColor: th.edge,
+    borderWidth: 1,
+    borderRadius: 26,
+    shadowColor: th.shadow,
+    shadowOpacity: th.dark ? 0.35 : 0.1,
+    shadowRadius: 13,
+    shadowOffset: { width: 0, height: 10 },
+  };
+  if (!onPress) return <View style={[base, style]}>{children}</View>;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [base, style, pressed && { opacity: 0.7 }]}>
+      {children}
+    </Pressable>
+  );
+}
+
+export function Tile({ cat, icon, size = 46 }: { cat: Cat; icon: IconName; size?: number }) {
+  const th = useTheme();
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 3, backgroundColor: th.cat[cat].bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={size / 2} color={th.cat[cat].fg} />
+    </View>
+  );
+}
+
+export function Pill({ cat, children }: { cat: Cat; children: React.ReactNode }) {
+  const th = useTheme();
+  return (
+    <View style={{ minWidth: 30, height: 30, paddingHorizontal: 9, borderRadius: 15, backgroundColor: th.cat[cat].bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Txt style={{ color: th.cat[cat].fg, fontWeight: '800' }}>{children}</Txt>
+    </View>
+  );
+}
+
+export function Tag({ cat, children }: { cat: Cat; children: React.ReactNode }) {
+  const th = useTheme();
+  return (
+    <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: th.cat[cat].bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Txt style={{ color: th.cat[cat].fg, fontWeight: '800', fontSize: 12 }}>{children}</Txt>
+    </View>
+  );
+}
+
+export function Row(props: { cat: Cat; icon: IconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; height?: number }) {
+  const th = useTheme();
+  return (
+    <Card onPress={props.onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: props.height ?? 72, paddingLeft: 14, paddingRight: 16, paddingVertical: 10 }}>
+      <Tile cat={props.cat} icon={props.icon} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt numberOfLines={1} style={s.title}>
+          {props.title}
+        </Txt>
+        {props.sub ? (
+          <Txt numberOfLines={1} style={{ fontSize: 14, color: th.ink2 }}>
+            {props.sub}
+          </Txt>
+        ) : null}
+      </View>
+      {props.right}
+    </Card>
+  );
+}
+
+export function Chevron() {
+  const th = useTheme();
+  return <Ionicons name="chevron-forward" size={18} color={th.ink3} />;
+}
+
+export function Seg({ options, value, onChange }: { options: string[]; value: number; onChange: (index: number) => void }) {
+  const th = useTheme();
+  return (
+    <View style={{ marginHorizontal: 16, marginTop: 14, height: 40, padding: 4, borderRadius: 20, backgroundColor: th.track, flexDirection: 'row' }}>
+      {options.map((label, index) => (
+        <Pressable
+          key={label}
+          onPress={() => onChange(index)}
+          style={[{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 16 }, index === value && { backgroundColor: th.solid }]}
+        >
+          <Txt numberOfLines={1} style={{ fontSize: 14, fontWeight: '700', color: index === value ? th.ink : th.ink2 }}>
+            {label}
+          </Txt>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export function StudentChip() {
+  const th = useTheme();
+  const { snapshot } = useApp();
+  if (!snapshot) return null;
+  const { firstName, className } = snapshot.student;
+  return (
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 5, paddingRight: 13, borderRadius: 20 }}>
+      <LinearGradient colors={th.hero} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}>
+        <Txt style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{firstName.slice(0, 1)}</Txt>
+      </LinearGradient>
+      <Txt style={{ fontSize: 14, fontWeight: '700' }}>{[firstName, className].filter(Boolean).join(' · ')}</Txt>
+    </Card>
+  );
+}
+
+export function Head({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
+  const th = useTheme();
+  return (
+    <View style={{ paddingHorizontal: 20, paddingTop: 4, minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt numberOfLines={1} style={s.h1}>
+          {title}
+        </Txt>
+        {sub ? <Txt style={{ color: th.ink2, fontSize: 14, marginTop: 2 }}>{sub}</Txt> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+export function BackBar({ label }: { label?: string }) {
+  const th = useTheme();
+  const { pop, tab } = useApp();
+  return (
+    <Pressable onPress={pop} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingLeft: 12, alignSelf: 'flex-start', paddingRight: 20 }}>
+      <Ionicons name="chevron-back" size={22} color={th.accent} />
+      <Txt style={{ color: th.accent, fontSize: 16, fontWeight: '700' }}>{label ?? [t.today, t.tabGrades, t.messages, t.more][tab]}</Txt>
+    </Pressable>
+  );
+}
+
+export function Label({ children }: { children: React.ReactNode }) {
+  const th = useTheme();
+  return <Txt style={{ marginHorizontal: 20, marginTop: 20, marginBottom: 8, fontSize: 14, fontWeight: '700', color: th.ink2 }}>{children}</Txt>;
+}
+
+export function Btn({ label, icon, onPress, ghost, busy, disabled }: { label: string; icon?: IconName; onPress: () => void; ghost?: boolean; busy?: boolean; disabled?: boolean }) {
+  const th = useTheme();
+  const inner = (
+    <>
+      {busy ? <ActivityIndicator color={ghost ? th.ink : '#fff'} /> : icon ? <Ionicons name={icon} size={20} color={ghost ? th.ink : '#fff'} /> : null}
+      <Txt style={{ color: ghost ? th.ink : '#fff', fontSize: 17, fontWeight: '800' }}>{label}</Txt>
+    </>
+  );
+  const box: ViewStyle = { height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 };
+  return (
+    <Pressable onPress={onPress} disabled={busy || disabled} style={({ pressed }) => [(pressed || disabled) && { opacity: 0.6 }]}>
+      {ghost ? (
+        <View style={[box, { backgroundColor: th.track }]}>{inner}</View>
+      ) : (
+        <LinearGradient colors={th.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={box}>
+          {inner}
+        </LinearGradient>
+      )}
+    </Pressable>
+  );
+}
+
+export function Center({ cat, icon, title, text, children }: { cat: Cat; icon: IconName; title: string; text: string; children?: React.ReactNode }) {
+  const th = useTheme();
+  return (
+    <View style={{ paddingHorizontal: 32, paddingTop: 90, alignItems: 'center' }}>
+      <Tile cat={cat} icon={icon} size={84} />
+      <Txt style={{ fontSize: 24, fontWeight: '800', marginTop: 22, marginBottom: 10, textAlign: 'center' }}>{title}</Txt>
+      <Txt style={{ color: th.ink2, fontSize: 16, lineHeight: 23, fontWeight: '400', textAlign: 'center' }}>{text}</Txt>
+      {children ? <View style={{ alignSelf: 'stretch', marginTop: 26 }}>{children}</View> : null}
+    </View>
+  );
+}
+
+// A scrolling screen body: pull down to reload, room for the tab bar below.
+export function Body({ children, top = true, refreshable = true }: { children: React.ReactNode; top?: boolean; refreshable?: boolean }) {
+  const th = useTheme();
+  const insets = useSafeAreaInsets();
+  const { loading, refresh } = useApp();
+  return (
+    <ScrollView
+      contentContainerStyle={{ paddingTop: top ? insets.top + 6 : 0, paddingBottom: insets.bottom + 110 }}
+      refreshControl={refreshable ? <RefreshControl refreshing={loading} onRefresh={() => void refresh()} tintColor={th.accent} /> : undefined}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: React.ReactNode }) {
+  const th = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: th.dim }} onPress={onClose} />
+      <View style={{ backgroundColor: th.solid, borderTopLeftRadius: 34, borderTopRightRadius: 34, paddingTop: 10, paddingBottom: insets.bottom + 16, maxHeight: '82%', marginTop: -34 }}>
+        <View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: th.track, alignSelf: 'center', marginBottom: 12 }} />
+        {children}
+      </View>
+    </Modal>
+  );
+}
+
+const TABS: { icon: IconName; label: string }[] = [
+  { icon: 'home-outline', label: t.tabHome },
+  { icon: 'star-outline', label: t.tabGrades },
+  { icon: 'mail-outline', label: t.tabMessages },
+  { icon: 'ellipsis-horizontal', label: t.tabMore },
+];
+
+export function TabBar() {
+  const th = useTheme();
+  const insets = useSafeAreaInsets();
+  const { tab, setTab, snapshot } = useApp();
+  const unread = snapshot?.messages.unread ?? 0;
+  return (
+    <View
+      style={{
+        position: 'absolute', left: 14, right: 14, bottom: Math.max(insets.bottom, 12) + 4, height: 66, padding: 6, flexDirection: 'row', borderRadius: 33,
+        backgroundColor: th.bar, borderWidth: 1, borderColor: th.edge, shadowColor: th.shadow, shadowOpacity: 0.2, shadowRadius: 17, shadowOffset: { width: 0, height: 14 },
+      }}
+    >
+      {TABS.map((item, index) => {
+        const on = index === tab;
+        return (
+          <Pressable key={item.label} onPress={() => setTab(index)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 27, backgroundColor: on ? th.accentSoft : 'transparent' }}>
+            <Ionicons name={item.icon} size={23} color={on ? th.accent : th.ink2} />
+            <Txt style={{ fontSize: 11, fontWeight: '600', color: on ? th.accent : th.ink2 }}>{item.label}</Txt>
+            {index === 2 && unread > 0 ? (
+              <View style={{ position: 'absolute', top: 5, left: '50%', marginLeft: 6, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: th.cat.t.fg, alignItems: 'center', justifyContent: 'center' }}>
+                <Txt style={{ color: '#fff', fontSize: 11, fontWeight: '800', lineHeight: 14 }}>{unread}</Txt>
+              </View>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export const s = StyleSheet.create({
+  h1: { fontSize: 30, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6 } as TextStyle,
+  title: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 } as TextStyle,
+  list: { marginHorizontal: 16, marginTop: 14, gap: 10 } as ViewStyle,
+});
