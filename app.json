@@ -1,13 +1,18 @@
 {
   "expo": {
-    "name": "app",
-    "slug": "app",
+    "name": "SzkolaPlus",
+    "slug": "szkola-plus",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "io.github.pleak88.szkolaplus",
+      "infoPlist": {
+        "CFBundleDisplayName": "Szkoła+",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
