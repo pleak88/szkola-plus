@@ -106,3 +106,11 @@ test('attendances, notices, events tolerate odd shapes', () => {
   assert.equal(p.parseNotices({ SchoolNotices: [{ Id: 'n1', Subject: 'Zebranie', Content: 'A<br>B', StartDate: '2026-12-16', WasRead: false }] }, new Map())[0].content, 'A\nB');
   assert.equal(p.parseEvents({ HomeWorks: [{ Id: 2, Date: '2026-12-19', Category: 'x', Subject: 5 }] }, { subjects: new Map(), categories: new Map() }).length, 1);
 });
+
+test('redirect targets are resolved against the page that sent them', () => {
+  const base = 'https://api.librus.pl/OAuth/Authorization?client_id=46';
+  assert.equal(p.resolveUrl(base, 'https://synergia.librus.pl/x?a=1'), 'https://synergia.librus.pl/x?a=1');
+  assert.equal(p.resolveUrl(base, '/OAuth/Authorization/Grant?client_id=46'), 'https://api.librus.pl/OAuth/Authorization/Grant?client_id=46');
+  assert.equal(p.resolveUrl(base, 'Grant?x=1'), 'https://api.librus.pl/OAuth/Grant?x=1');
+  assert.equal(p.resolveUrl(base, '//portal.librus.pl/rodzina'), 'https://portal.librus.pl/rodzina');
+});

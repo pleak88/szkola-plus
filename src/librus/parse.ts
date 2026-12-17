@@ -600,3 +600,13 @@ export function validateMessage(recipients: string[], topic: string, body: strin
   if (!body.trim() || body.trim().length > MESSAGE_MAX_TEXT) return 'text';
   return null;
 }
+
+// Where a redirect's Location header points, seen from the page that sent it.
+export function resolveUrl(base: string, location: string): string {
+  if (/^https?:\/\//i.test(location)) return location;
+  const origin = /^https?:\/\/[^/?#]+/i.exec(base)?.[0] ?? '';
+  if (location.startsWith('//')) return `https:${location}`;
+  if (location.startsWith('/')) return origin + location;
+  const path = base.slice(origin.length).replace(/[?#].*$/, '');
+  return `${origin}${path.slice(0, path.lastIndexOf('/') + 1)}${location}`;
+}

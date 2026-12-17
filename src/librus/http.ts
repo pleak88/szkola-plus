@@ -1,14 +1,19 @@
 // Session and transport for Librus Synergia. A port of the request rules of
 // MichalZaniewicz/librus-synergia 0.3.36 (MIT): the same URLs, headers and
-// status handling. One difference: iOS follows redirects and keeps cookies
-// itself (NSURLSession + its cookie storage), so the redirect chain the
-// library walks by hand is followed by the system here.
+// status handling. Redirects are followed here one request at a time, as the
+// library does: when iOS follows them itself it repeats the first server's
+// cookies to the next server, and the login between api.librus.pl and
+// synergia.librus.pl then ends without a session. Cookies are kept by iOS.
 //
 // The password lives only in memory here and in the iOS Keychain (store.tsx).
 // Nothing in this file logs credentials, cookies or response bodies.
+import { fetch as expoFetch } from 'expo/fetch';
 import { NativeModules } from 'react-native';
 
-import { obj, text as str, type Json } from './parse';
+import { obj, resolveUrl, text as str, type Json } from './parse';
+
+const send = expoFetch as unknown as typeof fetch;
+const MAX_REDIRECTS = 10;
 
 const SYNERGIA = 'https://synergia.librus.pl';
 const PORTAL_LOGIN_URL = `${SYNERGIA}/loguj/portalRodzina`;
@@ -69,16 +74,30 @@ export function setCredentials(value: { username: string; password: string } | n
   messagesReady = false;
 }
 
-async function raw(url: string, init: RequestInit = {}): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal, headers: { 'User-Agent': USER_AGENT, ...(init.headers as object) } });
-  } catch {
-    throw new LibrusError('network', 'No answer from Librus.');
-  } finally {
-    clearTimeout(timer);
+// `trail` collects "status host" of every hop, for the error line of a
+// failed login (no paths, no parameters).
+async function raw(url: string, init: RequestInit = {}, trail?: string[]): Promise<Response> {
+  let current = url;
+  let options = init;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await send(current, { ...options, redirect: 'manual', signal: controller.signal, headers: { 'User-Agent': USER_AGENT, ...(options.headers as object) } });
+    } catch {
+      throw new LibrusError('network', 'No answer from Librus.');
+    } finally {
+      clearTimeout(timer);
+    }
+    trail?.push(`${response.status} ${host(current)}`);
+    const location = response.status >= 300 && response.status < 400 ? response.headers.get('Location') : null;
+    if (!location) return response;
+    current = resolveUrl(current, location);
+    // As a browser does: the next request of a redirect is a plain GET.
+    if (response.status !== 307 && response.status !== 308) options = {};
   }
+  throw new LibrusError('unexpected', 'Too many redirects.');
 }
 
 async function body(response: Response): Promise<string> {
@@ -129,16 +148,16 @@ export async function login(username: string, password: string): Promise<void> {
     said = JSON.stringify(parsed.errors ?? Object.keys(parsed)).slice(0, 160);
   } catch {
     // The step, status and type only: never the body, which may repeat the login.
-    throw new LibrusError('unexpected', `form HTTP ${posted.status} ${posted.headers.get('Content-Type') ?? ''}; portal HTTP ${portal.status} ${host(portal.url)}`, posted.status);
+    throw new LibrusError('unexpected', `form HTTP ${posted.status} ${posted.headers.get('Content-Type') ?? ''}; portal HTTP ${portal.status}`, posted.status);
   }
   if (typeof goTo !== 'string' || !goTo) throw new LibrusError('credentials', `form HTTP ${posted.status} ${said}`);
 
-  const landed = await raw(join(goTo));
-  checkCaptcha(await body(landed));
+  const trail: string[] = [];
+  checkCaptcha(await body(await raw(join(goTo), {}, trail)));
 
   const me = await raw(`${DATA_URL}/Me`);
   retryLater(me.status);
-  if (me.status !== 200) throw new LibrusError('unexpected', `Me HTTP ${me.status}; goTo HTTP ${landed.status} ${host(landed.url)}`, me.status);
+  if (me.status !== 200) throw new LibrusError('unexpected', `Me HTTP ${me.status}; goTo ${trail.join(' > ')}`, me.status);
   lastActive = Date.now();
   recoveredAt = Date.now();
   messagesReady = false;
