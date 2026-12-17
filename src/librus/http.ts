@@ -121,13 +121,17 @@ export async function login(username: string, password: string): Promise<void> {
   retryLater(posted.status);
   checkCaptcha(answer);
   let goTo: unknown;
+  let said = '';
   try {
-    goTo = (JSON.parse(answer.replace(/^﻿/, '')) as Json).goTo;
+    const parsed = JSON.parse(answer.replace(/^﻿/, '')) as Json;
+    goTo = parsed.goTo;
+    // Librus's own words about a refused login (its error codes and text).
+    said = JSON.stringify(parsed.errors ?? Object.keys(parsed)).slice(0, 160);
   } catch {
     // The step, status and type only: never the body, which may repeat the login.
     throw new LibrusError('unexpected', `form HTTP ${posted.status} ${posted.headers.get('Content-Type') ?? ''}; portal HTTP ${portal.status} ${host(portal.url)}`, posted.status);
   }
-  if (typeof goTo !== 'string' || !goTo) throw new LibrusError('credentials', 'Librus rejected the login.');
+  if (typeof goTo !== 'string' || !goTo) throw new LibrusError('credentials', `form HTTP ${posted.status} ${said}`);
 
   const landed = await raw(join(goTo));
   checkCaptcha(await body(landed));
