@@ -7,7 +7,7 @@ const pl = {
   tabMessages: 'Wiadomości',
   tabMore: 'Więcej',
 
-  loginHint: 'Zaloguj się loginem i hasłem do Librus Synergia, tymi samymi co na stronie szkoły.',
+  loginHint: 'Zaloguj się loginem i hasłem do Librus Synergia (login ze szkoły, np. 1234567u), nie adresem e-mail Konta LIBRUS.',
   loginUser: 'Login',
   loginPassword: 'Hasło',
   loginButton: 'Zaloguj',

@@ -33,7 +33,8 @@ interface AppValue {
   notifications: boolean | null;
   tab: number;
   stack: Route[];
-  signIn: (username: string, password: string) => Promise<ErrorKind | null>;
+  // null on success; `detail` is a technical line without any credentials.
+  signIn: (username: string, password: string) => Promise<{ kind: ErrorKind; detail: string } | null>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   markGradesSeen: () => void;
@@ -154,7 +155,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         try {
           await backend.login(user, password);
         } catch (err) {
-          return kindOf(err);
+          return { kind: kindOf(err), detail: err instanceof Error ? err.message : '' };
         }
         backend.setCredentials({ username: user, password });
         await SecureStore.setItemAsync(CREDENTIALS_KEY, JSON.stringify({ username: user, password }), {

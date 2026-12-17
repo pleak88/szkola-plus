@@ -23,7 +23,7 @@ export function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ErrorKind | null>(null);
+  const [error, setError] = useState<{ kind: ErrorKind; detail: string } | null>(null);
 
   const submit = async () => {
     if (!username.trim() || !password) return;
@@ -33,7 +33,7 @@ export function Login() {
   };
 
   const input = { fontFamily: FONT, fontSize: 17, fontWeight: '700' as const, color: th.ink, padding: 0, marginTop: 2 };
-  const [title, text] = error ? (ERRORS[error] ?? [t.errOtherTitle, t.errOtherText]) : ['', ''];
+  const [title, text] = error ? (ERRORS[error.kind] ?? [t.errOtherTitle, t.errOtherText]) : ['', ''];
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -55,6 +55,7 @@ export function Login() {
           <View style={{ marginTop: 12, padding: 14, borderRadius: 18, backgroundColor: th.cat.t.bg }}>
             <Txt style={{ color: th.cat.t.fg, fontWeight: '800', fontSize: 14 }}>{title}</Txt>
             <Txt style={{ fontSize: 14, lineHeight: 20, marginTop: 2 }}>{text}</Txt>
+            {error.detail ? <Txt selectable style={{ fontSize: 11, color: th.ink3, marginTop: 6 }}>{error.detail}</Txt> : null}
           </View>
         ) : null}
 

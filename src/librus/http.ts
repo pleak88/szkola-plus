@@ -98,6 +98,10 @@ function retryLater(status: number): void {
   if (RETRY_LATER.includes(status)) throw new LibrusError('maintenance', `Librus answered HTTP ${status}.`, status);
 }
 
+function host(url: string): string {
+  return /^https?:\/\/([^/?#]+)/.exec(url)?.[1] ?? '';
+}
+
 function join(goTo: string): string {
   if (/^https?:\/\//i.test(goTo)) return goTo;
   return goTo.startsWith('/') ? `https://api.librus.pl${goTo}` : `https://api.librus.pl/OAuth/${goTo}`;
@@ -107,7 +111,9 @@ function join(goTo: string): string {
 // form POST, then the address Librus sends back, which ends on Synergia with
 // the session cookie set. Confirmed by one read of `Me`.
 export async function login(username: string, password: string): Promise<void> {
-  retryLater((await raw(PORTAL_LOGIN_URL)).status);
+  const portal = await raw(PORTAL_LOGIN_URL);
+  retryLater(portal.status);
+  await body(portal);
 
   const form = `action=login&login=${encodeURIComponent(username)}&pass=${encodeURIComponent(password)}`;
   const posted = await raw(AUTH_URL, { method: 'POST', headers: LOGIN_HEADERS, body: form });
@@ -118,15 +124,17 @@ export async function login(username: string, password: string): Promise<void> {
   try {
     goTo = (JSON.parse(answer.replace(/^﻿/, '')) as Json).goTo;
   } catch {
-    throw new LibrusError('unexpected', 'The login answer was not JSON.', posted.status);
+    // The step, status and type only: never the body, which may repeat the login.
+    throw new LibrusError('unexpected', `form HTTP ${posted.status} ${posted.headers.get('Content-Type') ?? ''}; portal HTTP ${portal.status} ${host(portal.url)}`, posted.status);
   }
   if (typeof goTo !== 'string' || !goTo) throw new LibrusError('credentials', 'Librus rejected the login.');
 
-  checkCaptcha(await body(await raw(join(goTo))));
+  const landed = await raw(join(goTo));
+  checkCaptcha(await body(landed));
 
   const me = await raw(`${DATA_URL}/Me`);
   retryLater(me.status);
-  if (me.status !== 200) throw new LibrusError('unexpected', 'Login finished without a session.', me.status);
+  if (me.status !== 200) throw new LibrusError('unexpected', `Me HTTP ${me.status}; goTo HTTP ${landed.status} ${host(landed.url)}`, me.status);
   lastActive = Date.now();
   recoveredAt = Date.now();
   messagesReady = false;
