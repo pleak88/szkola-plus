@@ -36,16 +36,9 @@ function pause(tries: number): number {
 export function Messages() {
   const th = useTheme();
   const insets = useSafeAreaInsets();
-  const { snapshot, push, refreshMessages, loading } = useApp();
-  // Not loaded yet (a refusal, a cut connection): asked again by itself for
-  // as long as the screen is open, with growing pauses up to a minute.
-  const [tries, setTries] = useState(0);
+  const { snapshot, push } = useApp();
+  // Not loaded yet: the store keeps asking, this screen only waits.
   const pending = snapshot !== null && !snapshot.messages.available;
-  useEffect(() => {
-    if (!pending || loading) return;
-    const timer = setTimeout(() => void refreshMessages().finally(() => setTries((n) => n + 1)), pause(tries));
-    return () => clearTimeout(timer);
-  }, [pending, loading, tries, refreshMessages]);
   const [box, setBox] = useState(0);
   const [other, setOther] = useState<{ box: number; list: MessageItem[] | null; failed: number }>({ box: 0, list: null, failed: 0 });
 

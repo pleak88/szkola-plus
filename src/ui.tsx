@@ -2,10 +2,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Modal, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from './i18n';
+import { Kids } from './Mascot';
 import { useApp } from './store';
 import { FONT, useTheme, type Cat } from './theme';
 
@@ -197,6 +198,9 @@ export function Center({ cat, icon, title, text, children }: { cat: Cat; icon: I
 }
 
 // A scrolling screen body: pull down to reload, room for the tab bar below.
+// How far the content is pulled down before letting go refreshes.
+const PULL = 72;
+
 type Swipe = { value: number; count: number; onChange: (value: number) => void };
 
 // `swipe`: a horizontal swipe anywhere on the screen moves the segmented
@@ -204,10 +208,14 @@ type Swipe = { value: number; count: number; onChange: (value: number) => void }
 export function Body({ children, top = true, refreshable = true, swipe }: { children: React.ReactNode; top?: boolean; refreshable?: boolean; swipe?: Swipe }) {
   const th = useTheme();
   const insets = useSafeAreaInsets();
-  const { loading, refresh } = useApp();
-  // The system spinner belongs to a pull only; loads the app starts itself
-  // stay quiet.
+  const { refresh } = useApp();
+  // Pull to refresh with the two children instead of the system spinner:
+  // they fade in above the content as it is pulled, and stay while the
+  // refresh the pull started is running.
+  const [pulling, setPulling] = useState(false);
   const [pulled, setPulled] = useState(false);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const grow = scrollY.interpolate({ inputRange: [-PULL, -24], outputRange: [1, 0], extrapolate: 'clamp' });
   const swipeRef = useRef(swipe);
   swipeRef.current = swipe;
   const pan = useRef(
@@ -223,14 +231,33 @@ export function Body({ children, top = true, refreshable = true, swipe }: { chil
   ).current;
   return (
     <View style={{ flex: 1 }} {...pan.panHandlers}>
-    <ScrollView
+    <Animated.ScrollView
       contentContainerStyle={{ paddingTop: top ? insets.top + 6 : 0, paddingBottom: insets.bottom + 110 }}
-      refreshControl={refreshable ? <RefreshControl refreshing={pulled && loading} onRefresh={() => { setPulled(true); void refresh().finally(() => setPulled(false)); }} tintColor={th.accent} /> : undefined}
+      scrollEventThrottle={16}
+      onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+        listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          const now = refreshable && e.nativeEvent.contentOffset.y < -12;
+          if (now !== pulling) setPulling(now);
+        },
+      })}
+      onScrollEndDrag={(e) => {
+        if (!refreshable || pulled || e.nativeEvent.contentOffset.y > -PULL) return;
+        setPulled(true);
+        // Long enough to be seen even when Librus answers at once.
+        void Promise.all([refresh(), new Promise((done) => setTimeout(done, 900))]).finally(() => setPulled(false));
+      }}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
+      {pulled ? <View style={{ height: 58 }} /> : null}
       {children}
-    </ScrollView>
+    </Animated.ScrollView>
+    {pulling || pulled ? (
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: (top ? insets.top : 0) + (pulled ? 6 : 0), alignItems: 'center', opacity: pulled ? 1 : grow, transform: [{ scale: pulled ? 1 : grow }] }}>
+        <Kids size={58} />
+      </Animated.View>
+    ) : null}
     </View>
   );
 }

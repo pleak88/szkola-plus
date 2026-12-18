@@ -148,9 +148,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
 
 // While waiting for Librus: the two lean apart and clap again and again, a
 // small plus flying out of the palms each time.
-export function KidsLoader({ title, text }: { title: string; text?: string }) {
+export function Kids({ size }: { size: number }) {
   const th = useTheme();
-  const size = 150;
   const beat = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -185,13 +184,12 @@ export function KidsLoader({ title, text }: { title: string; text?: string }) {
   ];
 
   return (
-    <View style={{ alignItems: 'center', paddingTop: 70, paddingHorizontal: 32 }}>
       <View style={{ width: size, height: size }}>
         <Animated.Image source={GIRL.src} style={[girl, { tintColor: th.accent, transformOrigin: '62% 88%', transform: kid(-1) }]} />
         <Animated.Image source={BOY.src} style={[boy, { tintColor: th.accent, transformOrigin: '38% 88%', transform: kid(1) }]} />
         <Animated.View
           style={{
-            position: 'absolute', left: HANDS.x * size - 36, top: HANDS.y * size - 36, width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: th.accent,
+            position: 'absolute', left: HANDS.x * size - size * 0.24, top: HANDS.y * size - size * 0.24, width: size * 0.48, height: size * 0.48, borderRadius: size * 0.24, borderWidth: size > 80 ? 3 : 1.5, borderColor: th.accent,
             opacity: beat.interpolate({ inputRange: [0, 0.42, 0.44, 0.72, 1], outputRange: [0, 0, 0.55, 0, 0] }),
             transform: [{ scale: beat.interpolate({ inputRange: [0, 0.42, 0.72, 1], outputRange: [0.15, 0.15, 0.85, 0.85] }) }],
           }}
@@ -212,6 +210,15 @@ export function KidsLoader({ title, text }: { title: string; text?: string }) {
           ]}
         />
       </View>
+  );
+}
+
+// The loader of a screen that has nothing to show yet.
+export function KidsLoader({ title, text }: { title: string; text?: string }) {
+  const th = useTheme();
+  return (
+    <View style={{ alignItems: 'center', paddingTop: 70, paddingHorizontal: 32 }}>
+      <Kids size={150} />
       <Txt style={{ marginTop: 6, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>{title}</Txt>
       {text ? <Txt style={{ marginTop: 3, fontSize: 13, color: th.ink2, fontWeight: '500', textAlign: 'center' }}>{text}</Txt> : null}
     </View>

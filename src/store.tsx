@@ -145,6 +145,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [phase, refresh]);
 
+  const refreshMessages = useCallback(async () => {
+    try {
+      const messages = await backend.loadMessages();
+      setSnapshot((s) => (s ? { ...s, messages } : s));
+      setBadge(messages.unread);
+    } catch {
+      // Not this time: asked again below.
+    }
+  }, []);
+
+  // Messages that did not load with the rest (a refusal, a cut connection)
+  // are asked again by themselves while the app is open, on any screen, with
+  // pauses growing from 5 s to a minute.
+  const [messageTries, setMessageTries] = useState(0);
+  const waiting = phase === 'ready' && snapshot !== null && !snapshot.messages.available;
+  useEffect(() => {
+    if (!waiting) return setMessageTries(0);
+    if (loading) return;
+    const timer = setTimeout(() => void refreshMessages().finally(() => setMessageTries((n) => n + 1)), Math.min(60000, 5000 * 2 ** messageTries));
+    return () => clearTimeout(timer);
+  }, [waiting, loading, messageTries, refreshMessages]);
+
   const value = useMemo<AppValue>(
     () => ({
       phase,
@@ -187,14 +209,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUsername('');
         setPhase('login');
       },
-      refreshMessages: async () => {
-        try {
-          const messages = await backend.loadMessages();
-          setSnapshot((s) => (s ? { ...s, messages } : s));
-        } catch {
-          // No network: the next full refresh reports it.
-        }
-      },
+      refreshMessages,
       markGradesSeen: () => {
         const all = new Set((snapshotRef.current?.grades ?? []).map((g) => g.id));
         setSeenGrades(all);
@@ -224,7 +239,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       push: (route) => setStack((s) => [...s, route]),
       pop: () => setStack((s) => s.slice(0, -1)),
     }),
-    [phase, username, snapshot, loading, problem, problemDetail, seenGrades, notifications, tab, stack, refresh],
+    [phase, username, snapshot, loading, problem, problemDetail, seenGrades, notifications, tab, stack, refresh, refreshMessages],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
