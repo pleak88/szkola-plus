@@ -47,6 +47,8 @@ const snapshot = (): Snapshot => ({
     ...g('Matematyka', '5 4 5 3+ 4 5 4 3'), ...g('Język polski', '4+ 5 4 4-', 'Kartkówka', 2), ...g('Język angielski', '5 5- 6'), ...g('Historia', '5 5 4'),
     ...g('Geografia', '4 4+ 3 5'), ...g('Biologia', '4 3 5 4+'), ...g('Informatyka', '6 5'), ...g('Technika', '5 5'), ...g('Plastyka', '6 5 5'),
     ...g('Muzyka', '5'), ...g('Wychowanie fizyczne', '5 6 5 5'), ...g('Religia', '5 np'),
+    ...g('Matematyka', '4').map((x) => ({ ...x, final: true, kind: 'proposed' as const })), ...g('Historia', '5').map((x) => ({ ...x, final: true, kind: 'issued' as const })),
+    ...g('Geografia', '2').map((x) => ({ ...x, final: true, kind: 'proposed' as const })),
   ],
   timetable,
   events: [

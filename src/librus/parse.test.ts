@@ -119,3 +119,19 @@ test('grades shown in red', () => {
   for (const bad of ['np', 'Np', 'bz', '1', '1+', '2', '2-', '2+']) assert.equal(p.isBadGrade(bad), true, bad);
   for (const fine of ['3-', '3', '4+', '5', '6', '10', '12', '+', 'zw']) assert.equal(p.isBadGrade(fine), false, fine);
 });
+
+test('proposed and issued grades stay out of the average and stand for the subject', () => {
+  const cats = new Map([[1, { name: 'Sprawdzian', weight: 2, counts: true }], [2, { name: 'przewidywana roczna', weight: 1, counts: true }]]);
+  const ref = { subjects: new Map([[7, 'Matematyka']]), teachers: new Map(), categories: cats, comments: new Map() };
+  const item = (Id: number, Grade: string, cat: number, extra = {}) => ({ Id, Grade, Semester: 1, Subject: { Id: 7 }, Category: { Id: cat }, ...extra });
+  const plain = p.parseGrades({ Grades: [item(1, '5', 1), item(2, '3', 1)] }, ref as any);
+  assert.equal(p.summaryGrade(plain), null);
+  const proposed = p.parseGrades({ Grades: [item(1, '5', 1), item(2, '3', 1), item(3, '2', 1, { IsSemesterProposition: true })] }, ref as any);
+  assert.equal(p.average(proposed), 4);
+  assert.equal(p.summaryGrade(proposed)?.value, '2');
+  const byName = p.parseGrades({ Grades: [item(1, '5', 1), item(4, '4', 2)] }, ref as any);
+  assert.equal(p.average(byName), 5);
+  assert.equal(p.summaryGrade(byName)?.kind, 'proposed');
+  const issued = p.parseGrades({ Grades: [item(3, '2', 1, { IsSemesterProposition: true }), item(5, '3', 1, { IsSemester: true })] }, ref as any);
+  assert.equal(p.summaryGrade(issued)?.value, '3');
+});

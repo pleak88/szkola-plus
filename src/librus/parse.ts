@@ -17,7 +17,9 @@ export interface Grade {
   addDate: string;
   teacher: string;
   comments: string[];
+  // A proposed or issued semester/year grade: not part of the average.
   final: boolean;
+  kind?: 'proposed' | 'issued';
 }
 
 export interface Lesson {
@@ -242,6 +244,21 @@ function resolveComments(raw: unknown, comments: Map<number, string>): string[] 
   return out;
 }
 
+// Librus flags the proposed ("przewidywana") and the issued semester or year
+// grade. Some schools enter the proposed one as an ordinary grade in a
+// category named so; that name counts too.
+function gradeKind(item: Json, category: string): { final: boolean; kind?: 'proposed' | 'issued' } {
+  if (item.IsSemester || item.IsFinal) return { final: true, kind: 'issued' };
+  if (item.IsSemesterProposition || item.IsFinalProposition || /przewidywan|proponowan/i.test(category)) return { final: true, kind: 'proposed' };
+  return { final: false };
+}
+
+// What stands for the subject in a semester: the issued grade, else the
+// proposed one, else nothing (the screen then shows the computed average).
+export function summaryGrade(grades: Grade[]): Grade | null {
+  return grades.find((g) => g.kind === 'issued') ?? grades.find((g) => g.kind === 'proposed') ?? null;
+}
+
 export function parseGrades(
   payload: Json,
   ref: { subjects: Map<number, string>; teachers: Map<number, string>; categories: Map<number, Category>; comments: Map<number, string> },
@@ -264,7 +281,7 @@ export function parseGrades(
       addDate: text(item.AddDate),
       teacher: ref.teachers.get(asInt(obj(item.AddedBy).Id) ?? -1) ?? '',
       comments: resolveComments(item.Comments, ref.comments),
-      final: Boolean(item.IsSemesterProposition || item.IsFinalProposition || item.IsSemester || item.IsFinal),
+      ...gradeKind(item, category?.name ?? ''),
     });
   }
   return grades;

@@ -55,6 +55,8 @@ const pl = {
 
   semester: 'Semestr',
   average: 'średnia',
+  proposedGrade: 'Przewidywana',
+  issuedGrade: 'Wystawiona',
   weight: 'waga',
   countsYes: 'liczona do średniej',
   countsNo: 'nie liczy się do średniej',

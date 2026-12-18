@@ -5,10 +5,10 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { when } from '../dates';
 import { t } from '../i18n';
 import { iso } from '../librus/api';
-import { average, isBadGrade, type Grade } from '../librus/parse';
+import { average, isBadGrade, summaryGrade, type Grade } from '../librus/parse';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
-import { Body, Card, Center, Head, Seg, Sheet, StudentChip, Txt } from '../ui';
+import { Body, Card, Center, Chevron, Head, Seg, Sheet, StudentChip, Txt } from '../ui';
 
 function Chip({ grade, fresh, big }: { grade: Grade; fresh: boolean; big?: boolean }) {
   const th = useTheme();
@@ -61,19 +61,31 @@ export function Grades() {
         <Card style={{ marginHorizontal: 16, marginTop: 14, paddingHorizontal: 14, paddingVertical: 5 }}>
           {subjects.map((subject, index) => {
             const avg = average(subject.list);
+            const summary = summaryGrade(subject.list);
+            const tone = summary && isBadGrade(summary.value) ? th.cat.t.fg : th.accent;
             return (
               <Pressable
                 key={subject.name}
                 onPress={() => setOpen(subject.name)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, borderTopWidth: index ? 1 : 0, borderTopColor: th.line }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, borderTopWidth: index ? 1 : 0, borderTopColor: th.line }}
               >
                 <Txt numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: '700' }}>{subject.name}</Txt>
                 <View style={{ flexDirection: 'row', gap: 4 }}>
-                  {subject.list.filter((g) => !g.final).slice(0, 6).map((g) => <Chip key={g.id} grade={g} fresh={!seenGrades.has(g.id)} />)}
+                  {subject.list.filter((g) => !g.final).slice(0, 5).map((g) => <Chip key={g.id} grade={g} fresh={!seenGrades.has(g.id)} />)}
                 </View>
-                <Txt style={{ width: 36, textAlign: 'right', fontSize: 14, fontWeight: avg === null ? '600' : '800', color: avg === null ? th.ink3 : avg < 3 ? th.cat.t.fg : th.ink }}>
-                  {avg === null ? '–' : avg.toFixed(2).replace('.', ',')}
-                </Txt>
+                {summary ? (
+                  // The proposed grade in an outline, the issued one filled.
+                  <View style={{ width: 36, alignItems: 'flex-end' }}>
+                    <View style={{ minWidth: 27, height: 27, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: tone, backgroundColor: summary.kind === 'issued' ? tone : 'transparent' }}>
+                      <Txt style={{ fontSize: 14, fontWeight: '800', color: summary.kind === 'issued' ? th.solid : tone }}>{summary.value}</Txt>
+                    </View>
+                  </View>
+                ) : (
+                  <Txt style={{ width: 36, textAlign: 'right', fontSize: 14, fontWeight: avg === null ? '600' : '800', color: avg === null ? th.ink3 : avg < 3 ? th.cat.t.fg : th.ink }}>
+                    {avg === null ? '–' : avg.toFixed(2).replace('.', ',')}
+                  </Txt>
+                )}
+                <Chevron />
               </Pressable>
             );
           })}
@@ -85,13 +97,16 @@ export function Grades() {
           <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
             <Txt style={{ fontSize: 24, fontWeight: '800', letterSpacing: -0.4 }}>{opened.name}</Txt>
             <Txt style={{ color: (average(opened.list) ?? 6) < 3 ? th.cat.t.fg : th.ink2, marginBottom: 6 }}>
-              {average(opened.list) === null ? '' : `${t.average} ${(average(opened.list) as number).toFixed(2).replace('.', ',')}`}
+              {[
+                summaryGrade(opened.list) ? `${summaryGrade(opened.list)?.kind === 'issued' ? t.issuedGrade : t.proposedGrade} ${summaryGrade(opened.list)?.value}` : '',
+                average(opened.list) === null ? '' : `${t.average} ${(average(opened.list) as number).toFixed(2).replace('.', ',')}`,
+              ].filter(Boolean).join(' · ')}
             </Txt>
             {opened.list.map((g) => (
               <View key={g.id} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: th.line }}>
                 <Chip grade={g} fresh={!seenGrades.has(g.id)} big />
                 <View style={{ flex: 1 }}>
-                  <Txt style={{ fontSize: 16, fontWeight: '700' }}>{g.category || t.tabGrades}</Txt>
+                  <Txt style={{ fontSize: 16, fontWeight: '700' }}>{g.kind === 'issued' ? t.issuedGrade : g.kind === 'proposed' ? t.proposedGrade : g.category || t.tabGrades}</Txt>
                   <Txt style={{ fontSize: 13, color: th.ink2 }}>
                     {[when(g.addDate), g.final ? '' : `${t.weight} ${g.weight}`, g.final ? '' : g.counts ? '' : t.countsNo, g.teacher].filter(Boolean).join(' · ')}
                   </Txt>
