@@ -86,7 +86,9 @@ export async function loadSnapshot(): Promise<Snapshot> {
       loadMessages(),
     ]);
 
+  // Schools often type subject names in lower case; shown with a capital.
   const subjects = p.idNameMap(subjectsRaw, 'Subjects');
+  for (const [id, name] of subjects) subjects.set(id, name.charAt(0).toLocaleUpperCase('pl') + name.slice(1));
   const teachers = p.idNameMap(usersRaw, 'Users');
   const rooms = new Map<number, string>();
   for (const room of p.items(roomsRaw.Classrooms)) {
