@@ -52,6 +52,7 @@ const pl = {
   tests: 'Sprawdziany',
   noTests: 'Brak zapowiedzianych',
   planChanges: 'Zmiany w planie',
+  changesShort: 'Zmiany',
   noChanges: 'Bez zmian w tym tygodniu',
   notices: 'Ogłoszenia',
   noNotices: 'Brak nowych ogłoszeń',
@@ -114,6 +115,7 @@ const pl = {
 
   more: 'Więcej',
   attendance: 'Frekwencja',
+  noAbsencesShort: 'bez nieobecności',
   absences: 'nieobecności',
   late: 'spóźnienia',
   other: 'inne wpisy',

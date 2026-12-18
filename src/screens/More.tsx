@@ -11,21 +11,11 @@ import { BackBar, Body, Card, Chevron, Head, Label, Pill, Row, Seg, Tag, Txt, s 
 
 export function More() {
   const th = useTheme();
-  const { snapshot, push } = useApp();
-  const today = iso(new Date());
-  const tasks = (snapshot?.assignments ?? []).filter((a) => a.dueDate >= today).length;
-  const tests = (snapshot?.events ?? []).filter((e) => e.date >= today).length;
-  const fresh = (snapshot?.notices ?? []).filter((n) => !n.wasRead).length;
+  const { snapshot } = useApp();
   const student = snapshot?.student;
-  const right = (cat: 'h' | 't' | 'o', n: number) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      {n ? <Pill cat={cat}>{n}</Pill> : null}
-      <Chevron />
-    </View>
-  );
   return (
     <Body>
-      <Head title={t.more} />
+      <Head title={t.settings} />
       {student ? (
         <Card style={{ marginHorizontal: 16, marginTop: 14, height: 76, paddingLeft: 14, paddingRight: 16, flexDirection: 'row', alignItems: 'center', gap: 13 }}>
           <LinearGradient colors={th.hero} style={{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' }}>
@@ -37,14 +27,7 @@ export function More() {
           </View>
         </Card>
       ) : null}
-      <View style={s.list}>
-        <Row height={64} cat="p" icon="calendar-outline" title={t.plan} onPress={() => push({ name: 'plan', view: 0 })} right={<Chevron />} />
-        <Row height={64} cat="h" icon="checkbox-outline" title={t.homework} onPress={() => push({ name: 'plan', view: 2 })} right={right('h', tasks)} />
-        <Row height={64} cat="t" icon="pencil-outline" title={t.tests} onPress={() => push({ name: 'plan', view: 2 })} right={right('t', tests)} />
-        <Row height={64} cat="g" icon="person-outline" title={t.attendance} onPress={() => push({ name: 'attendance' })} right={<Chevron />} />
-        <Row height={64} cat="o" icon="megaphone-outline" title={t.notices} onPress={() => push({ name: 'notices' })} right={right('o', fresh)} />
-        <Row height={64} cat="m" icon="settings-outline" title={t.settings} sub={t.settingsSub} onPress={() => push({ name: 'settings' })} right={<Chevron />} />
-      </View>
+      <SettingsContent />
     </Body>
   );
 }
@@ -118,7 +101,7 @@ export function NoticesScreen() {
   );
 }
 
-export function SettingsScreen() {
+function SettingsContent() {
   const th = useTheme();
   const { snapshot, username, signOut, notifications } = useApp();
   const row = (label: string, value: string, first = false) => (
@@ -130,9 +113,7 @@ export function SettingsScreen() {
   const synced = snapshot ? `${when(iso(new Date(snapshot.fetchedAt)))}, ${clock(new Date(snapshot.fetchedAt))}` : t.never;
   const box = { marginHorizontal: 16, paddingHorizontal: 16 };
   return (
-    <Body>
-      <BackBar />
-      <Head title={t.settings} />
+    <>
       <Label>{t.appearance}</Label>
       <Card style={box}>
         {row(t.themeRow, t.themeSystem, true)}
@@ -153,6 +134,16 @@ export function SettingsScreen() {
           <Txt style={{ fontSize: 16, fontWeight: '700', color: th.cat.t.fg }}>{t.logout}</Txt>
         </Pressable>
       </Card>
+    </>
+  );
+}
+
+export function SettingsScreen() {
+  return (
+    <Body>
+      <BackBar />
+      <Head title={t.settings} />
+      <SettingsContent />
     </Body>
   );
 }

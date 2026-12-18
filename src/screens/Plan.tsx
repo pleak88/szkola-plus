@@ -33,7 +33,11 @@ export function Plan({ route }: { route: Extract<Route, { name: 'plan' }> }) {
   const timetable = snapshot?.timetable ?? {};
   const lessons = timetable[picked] ?? [];
   const time = clock(now);
-  const nextNo = picked === today ? lessons.find((l) => !l.canceled && l.from > time) : undefined;
+  // Highlighted: the lesson going on now, else the next one today.
+  const active = (list: Lesson[]) => list.find((l) => !l.canceled && l.from <= time && time < l.to) ?? list.find((l) => !l.canceled && l.from > time);
+  const nextNo = picked === today ? active(lessons) : undefined;
+  const [opened, setOpened] = useState<string | null>(null);
+  const toggle = (key: string) => setOpened(opened === key ? null : key);
 
   const tasks = (snapshot?.assignments ?? []).filter((a) => a.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const tests = (snapshot?.events ?? []).filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
@@ -66,7 +70,7 @@ export function Plan({ route }: { route: Extract<Route, { name: 'plan' }> }) {
           </View>
           <View style={[s.list, { gap: 8, marginTop: 12 }]}>
             {lessons.length === 0 ? <Txt style={{ color: th.ink2, margin: 6 }}>{t.noLessonsDay}</Txt> : null}
-            {lessons.map((l, index) => <LessonRow key={`${l.no}-${index}`} lesson={l} now={l === nextNo} past={picked < today || (picked === today && l.to !== '' && l.to <= time)} />)}
+            {lessons.map((l, index) => <LessonRow key={`${l.no}-${index}`} lesson={l} now={l === nextNo} past={l !== nextNo && (picked < today || (picked === today && l.to !== '' && l.to <= time))} />)}
           </View>
         </>
       ) : null}
@@ -85,7 +89,7 @@ export function Plan({ route }: { route: Extract<Route, { name: 'plan' }> }) {
                 <Txt style={{ width: 22, textAlign: 'center', fontSize: 12, fontWeight: '700', color: th.ink3 }}>{no}</Txt>
                 {days.map((d) => {
                   const l = (timetable[iso(d)] ?? []).find((x) => (x.no ?? 0) === no);
-                  const isNext = iso(d) === today && l !== undefined && l === (timetable[today] ?? []).find((x) => !x.canceled && x.from > time);
+                  const isNext = iso(d) === today && l !== undefined && l === active(timetable[today] ?? []);
                   const tone = !l ? null : l.canceled ? th.cat.t : l.substitution ? th.cat.p : null;
                   return (
                     <View
@@ -126,14 +130,14 @@ export function Plan({ route }: { route: Extract<Route, { name: 'plan' }> }) {
           <View style={[s.list, { marginTop: 0 }]}>
             {tasks.length === 0 ? <Txt style={{ color: th.ink2, margin: 6 }}>{t.nothingToDo}</Txt> : null}
             {tasks.map((a) => (
-              <Row key={a.id} cat="h" icon="checkbox-outline" title={a.topic || a.text} sub={[a.teacher, a.text].filter(Boolean).join(' · ')} right={<Tag cat="h">{shortDate(parseDate(a.dueDate) ?? now)}</Tag>} />
+              <Row key={a.id} wrap={opened === `a${a.id}`} onPress={() => toggle(`a${a.id}`)} cat="h" icon="checkbox-outline" title={a.topic || a.text} sub={[a.teacher, a.text].filter(Boolean).join(' · ')} right={<Tag cat="h">{shortDate(parseDate(a.dueDate) ?? now)}</Tag>} />
             ))}
           </View>
           <Label>{t.testsHeader}</Label>
           <View style={[s.list, { marginTop: 0 }]}>
             {tests.length === 0 ? <Txt style={{ color: th.ink2, margin: 6 }}>{t.noTests}</Txt> : null}
             {tests.map((e) => (
-              <Row key={e.id} cat="t" icon="pencil-outline" title={e.subject || e.category} sub={[e.subject ? e.category : '', e.content].filter(Boolean).join(': ')} right={<Tag cat="t">{shortDate(parseDate(e.date) ?? now)}</Tag>} />
+              <Row key={e.id} wrap={opened === `e${e.id}`} onPress={() => toggle(`e${e.id}`)} cat="t" icon="pencil-outline" title={e.subject || e.category} sub={[e.subject ? e.category : '', e.content].filter(Boolean).join(': ')} right={<Tag cat="t">{shortDate(parseDate(e.date) ?? now)}</Tag>} />
             ))}
           </View>
         </>

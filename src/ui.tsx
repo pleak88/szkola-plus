@@ -1,7 +1,7 @@
 // Shared building blocks of the screens: text, cards, rows, the tab bar.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -72,17 +72,17 @@ export function Tag({ cat, children }: { cat: Cat; children: React.ReactNode }) 
   );
 }
 
-export function Row(props: { cat: Cat; icon: IconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; height?: number }) {
+export function Row(props: { cat: Cat; icon: IconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; height?: number; wrap?: boolean }) {
   const th = useTheme();
   return (
     <Card onPress={props.onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: props.height ?? 72, paddingLeft: 14, paddingRight: 16, paddingVertical: 10 }}>
       <Tile cat={props.cat} icon={props.icon} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt numberOfLines={1} style={s.title}>
+        <Txt numberOfLines={props.wrap ? undefined : 1} style={s.title}>
           {props.title}
         </Txt>
         {props.sub ? (
-          <Txt numberOfLines={1} style={{ fontSize: 14, color: th.ink2 }}>
+          <Txt numberOfLines={props.wrap ? undefined : 1} style={{ fontSize: 14, lineHeight: 20, color: th.ink2 }}>
             {props.sub}
           </Txt>
         ) : null}
@@ -152,7 +152,7 @@ export function BackBar({ label }: { label?: string }) {
   return (
     <Pressable onPress={pop} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingLeft: 12, alignSelf: 'flex-start', paddingRight: 20 }}>
       <Ionicons name="chevron-back" size={22} color={th.accent} />
-      <Txt style={{ color: th.accent, fontSize: 16, fontWeight: '700' }}>{label ?? [t.today, t.tabGrades, t.messages, t.more][tab]}</Txt>
+      <Txt style={{ color: th.accent, fontSize: 16, fontWeight: '700' }}>{label ?? [t.today, t.tabGrades, t.messages, t.settings][tab]}</Txt>
     </Pressable>
   );
 }
@@ -201,10 +201,13 @@ export function Body({ children, top = true, refreshable = true }: { children: R
   const th = useTheme();
   const insets = useSafeAreaInsets();
   const { loading, refresh } = useApp();
+  // The system spinner belongs to a pull only; loads the app starts itself
+  // stay quiet.
+  const [pulled, setPulled] = useState(false);
   return (
     <ScrollView
       contentContainerStyle={{ paddingTop: top ? insets.top + 6 : 0, paddingBottom: insets.bottom + 110 }}
-      refreshControl={refreshable ? <RefreshControl refreshing={loading} onRefresh={() => void refresh()} tintColor={th.accent} /> : undefined}
+      refreshControl={refreshable ? <RefreshControl refreshing={pulled && loading} onRefresh={() => { setPulled(true); void refresh().finally(() => setPulled(false)); }} tintColor={th.accent} /> : undefined}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
@@ -231,7 +234,7 @@ const TABS: { icon: IconName; label: string }[] = [
   { icon: 'home-outline', label: t.tabHome },
   { icon: 'star-outline', label: t.tabGrades },
   { icon: 'mail-outline', label: t.tabMessages },
-  { icon: 'ellipsis-horizontal', label: t.tabMore },
+  { icon: 'settings-outline', label: t.settings },
 ];
 
 export function TabBar() {

@@ -32,7 +32,15 @@ function Avatar({ name }: { name: string }) {
 export function Messages() {
   const th = useTheme();
   const insets = useSafeAreaInsets();
-  const { snapshot, push, refresh, loading } = useApp();
+  const { snapshot, push, refresh, refreshMessages, loading } = useApp();
+  // A refusal is asked again by itself a few times before it is believed.
+  const [tries, setTries] = useState(0);
+  const denied = snapshot !== null && !snapshot.messages.available;
+  useEffect(() => {
+    if (!denied || loading || tries >= 3) return;
+    const timer = setTimeout(() => void refreshMessages().finally(() => setTries((n) => n + 1)), 5000);
+    return () => clearTimeout(timer);
+  }, [denied, loading, tries, refreshMessages]);
   const [box, setBox] = useState(0);
   const [other, setOther] = useState<{ box: number; list: MessageItem[] | null; failed: boolean }>({ box: 0, list: null, failed: false });
 
@@ -49,9 +57,9 @@ export function Messages() {
   }, [box, load]);
 
   // A refresh is still asking Librus: not yet "no messages module".
-  if (!snapshot || (loading && !snapshot.messages.available)) {
+  if (!snapshot || (denied && (loading || tries < 3))) {
     return (
-      <Body>
+      <Body refreshable={false}>
         <Head title={t.messages} right={<StudentChip />} />
         <KidsLoader title={t.loadingMessages} text={t.loadingWait} />
       </Body>
@@ -63,7 +71,7 @@ export function Messages() {
       <Body>
         <Head title={t.messages} right={<StudentChip />} />
         <Center cat="m" icon="lock-closed-outline" title={t.noModuleTitle} text={t.noModuleText}>
-          <Btn ghost label={t.checkAgain} busy={loading} onPress={() => void refresh()} />
+          <Btn ghost label={t.checkAgain} busy={loading} onPress={() => setTries(0)} />
         </Center>
       </Body>
     );

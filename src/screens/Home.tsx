@@ -46,6 +46,11 @@ export function Home() {
   const tasks = snapshot.assignments.filter((a) => a.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const tests = snapshot.events.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const newNotices = snapshot.notices.filter((n) => !n.wasRead);
+  // Absences and late arrivals of the current semester.
+  const semester = snapshot.student.endFirstSemester && today > snapshot.student.endFirstSemester ? 2 : 1;
+  const missed = snapshot.attendances.filter((a) => !a.presence && a.semester === semester);
+  const absent = missed.filter((a) => /nieobecno/i.test(a.type)).length;
+  const lateCount = missed.filter((a) => /sp[oó][zź]n/i.test(a.type)).length;
   // Today's lessons, or the next school day's once today is over.
   const planDay = Object.keys(snapshot.timetable).sort().find((d) => d >= today && snapshot.timetable[d].some((l) => !l.canceled && (d > today || l.to > clock(now))));
   const planLessons = planDay ? snapshot.timetable[planDay].filter((l) => !l.canceled) : [];
@@ -79,20 +84,19 @@ export function Home() {
         </Card>
       ) : null}
 
-      <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: 16, marginTop: 14, height: 148 }}>
+      <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: 16, marginTop: 14, height: 132 }}>
         <Pressable style={{ flex: 1.12 }} onPress={() => push({ name: 'plan', view: 0 })}>
-          <LinearGradient colors={th.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 26, paddingVertical: 12, paddingHorizontal: 16 }}>
+          <LinearGradient colors={th.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 26, paddingHorizontal: 16, justifyContent: 'center' }}>
             <Txt style={{ color: '#fff', opacity: 0.85, fontSize: 13, fontWeight: '700' }}>{t.nextLesson}</Txt>
-            <View style={{ flex: 1 }} />
             {next ? (
               <>
-                <Txt numberOfLines={1} adjustsFontSizeToFit style={{ color: '#fff', fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -1.2 }}>{next.lesson.from}</Txt>
+                <Txt numberOfLines={1} adjustsFontSizeToFit style={{ color: '#fff', fontSize: 40, lineHeight: 44, marginTop: 2, fontWeight: '800', letterSpacing: -1.2 }}>{next.lesson.from}</Txt>
                 <Txt numberOfLines={1} style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{next.lesson.subject}</Txt>
                 <Txt numberOfLines={1} style={{ color: '#fff', opacity: 0.82, fontSize: 13 }}>{nextSub}</Txt>
               </>
             ) : (
               <>
-                <Txt style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{t.noLessons}</Txt>
+                <Txt style={{ color: '#fff', fontSize: 22, marginTop: 6, fontWeight: '800' }}>{t.noLessons}</Txt>
                 <Txt style={{ color: '#fff', opacity: 0.82, fontSize: 13 }}>{t.noLessonsSoon}</Txt>
               </>
             )}
@@ -118,12 +122,12 @@ export function Home() {
               )}
             </LinearGradient>
           </Pressable>
-          <Card onPress={() => setTab(2)} style={{ flex: 1, borderRadius: 22, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Tile cat="m" icon="mail-outline" size={34} />
+          <Card onPress={() => push({ name: 'plan', view: 1 })} style={{ flex: 1, borderRadius: 22, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Tile cat={changes ? 't' : 'm'} icon="swap-horizontal-outline" size={34} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt numberOfLines={1} style={{ fontSize: 14, fontWeight: '700' }}>{t.messages}</Txt>
-              <Txt numberOfLines={1} style={{ fontSize: 12, color: snapshot.messages.unread ? th.accent : th.ink2, fontWeight: snapshot.messages.unread ? '800' : '500' }}>
-                {!snapshot.messages.available ? t.messagesOff : snapshot.messages.unread ? `${snapshot.messages.unread} ${t.newOnes}` : t.noNew}
+              <Txt numberOfLines={1} style={{ fontSize: 14, fontWeight: '700' }}>{t.changesShort}</Txt>
+              <Txt numberOfLines={1} style={{ fontSize: 12, color: changes ? th.cat.t.fg : th.ink2, fontWeight: changes ? '800' : '500' }}>
+                {changes ? `${changes} · ${changed[0].subject}` : t.noChanges}
               </Txt>
             </View>
           </Card>
@@ -132,7 +136,7 @@ export function Home() {
 
       <View style={s.list}>
         <Row
-          cat="m" icon="calendar-outline" title={t.plan} onPress={() => push({ name: 'plan', view: 0 })}
+          cat="p" icon="calendar-outline" title={t.plan} onPress={() => push({ name: 'plan', view: 0 })}
           sub={planSub}
         />
         <Row
@@ -146,14 +150,14 @@ export function Home() {
           right={tests.length ? <Pill cat="t">{tests.length}</Pill> : null}
         />
         <Row
-          cat="p" icon="swap-horizontal-outline" title={t.planChanges} onPress={() => push({ name: 'plan', view: 1 })}
-          sub={changes ? `${changed[0].subject} · ${changed[0].canceled ? t.canceled.toLowerCase() : t.substitution}` : t.noChanges}
-          right={changes ? <Pill cat="p">{changes}</Pill> : null}
-        />
-        <Row
           cat="o" icon="megaphone-outline" title={t.notices} onPress={() => push({ name: 'notices' })}
           sub={newNotices.length ? newNotices[0].subject : t.noNotices}
           right={newNotices.length ? <Pill cat="o">{newNotices.length}</Pill> : null}
+        />
+        <Row
+          cat="g" icon="person-outline" title={t.attendance} onPress={() => push({ name: 'attendance' })}
+          sub={absent || lateCount ? `${absent} ${t.absences} · ${lateCount} ${t.late}` : t.noAbsencesShort}
+          right={absent ? <Pill cat="t">{absent}</Pill> : null}
         />
       </View>
     </Body>

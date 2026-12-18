@@ -37,6 +37,7 @@ interface AppValue {
   signIn: (username: string, password: string) => Promise<{ kind: ErrorKind; detail: string } | null>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
+  refreshMessages: () => Promise<void>;
   markGradesSeen: () => void;
   markMessageRead: (id: string) => void;
   markNoticeRead: (id: string) => void;
@@ -179,6 +180,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setTabState(0);
         setUsername('');
         setPhase('login');
+      },
+      refreshMessages: async () => {
+        try {
+          const messages = await backend.loadMessages();
+          setSnapshot((s) => (s ? { ...s, messages } : s));
+        } catch {
+          // No network: the next full refresh reports it.
+        }
       },
       markGradesSeen: () => {
         const all = new Set((snapshotRef.current?.grades ?? []).map((g) => g.id));

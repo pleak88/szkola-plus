@@ -268,9 +268,34 @@ async function bootstrapMessages(): Promise<void> {
   messagesReady = true;
 }
 
+// "Brak dostępu" is also what the page says when the Synergia web session is
+// gone, and iOS drops that session's cookies whenever the app is closed (the
+// data API keeps working on its own cookie). So a refusal is settled by one
+// fresh login, as the library does for downloads; at most one such login in ten minutes.
+let messagesLoginAt = 0;
+let preparing: Promise<void> | null = null;
+
+function prepareMessages(): Promise<void> {
+  if (preparing) return preparing;
+  preparing = (async () => {
+    try {
+      await bootstrapMessages();
+    } catch (err) {
+      const denied = err instanceof LibrusError && err.kind === 'nomessages';
+      if (!denied || !credentials || Date.now() - messagesLoginAt < 10 * 60 * 1000) throw err;
+      messagesLoginAt = Date.now();
+      await login(credentials.username, credentials.password);
+      await bootstrapMessages();
+    }
+  })().finally(() => {
+    preparing = null;
+  });
+  return preparing;
+}
+
 export function getMessages(path: string, options: RequestOptions = {}): Promise<Json> {
   return withSession(async () => {
-    if (!messagesReady) await bootstrapMessages();
+    if (!messagesReady) await prepareMessages();
     return request(`${MESSAGES_URL}/${path}`, options);
   });
 }

@@ -12,6 +12,7 @@ const real = {
   logout,
   setCredentials,
   loadSnapshot: api.loadSnapshot,
+  loadMessages: api.loadMessages,
   listMessages: api.listMessages,
   openMessage: api.openMessage,
   loadRecipientGroups: api.loadRecipientGroups,
