@@ -610,3 +610,10 @@ export function resolveUrl(base: string, location: string): string {
   const path = base.slice(origin.length).replace(/[?#].*$/, '');
   return `${origin}${path.slice(0, path.lastIndexOf('/') + 1)}${location}`;
 }
+
+// Marks that need attention: unprepared (np), no homework (bz) and the
+// grades 1 and 2 with their plus/minus forms.
+export function isBadGrade(value: string): boolean {
+  const v = value.trim().toLowerCase();
+  return v === 'np' || v === 'bz' || /^[12](?!\d)/.test(v);
+}

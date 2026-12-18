@@ -41,12 +41,19 @@ async function optional(endpoint: string, params?: Record<string, string>): Prom
   }
 }
 
-async function loadMessages(): Promise<Snapshot['messages']> {
+// Librus sometimes answers "Brak dostępu" for a moment right after a login
+// (the library notes the same), so a refusal is asked once more before the
+// messages are shown as switched off.
+async function loadMessages(again = true): Promise<Snapshot['messages']> {
   try {
     const [unread, list] = await Promise.all([getMessages('inbox/unreadMessagesCount'), listMessages('inbox')]);
     return { available: true, unread: p.parseUnreadCount(unread), inbox: list };
   } catch (err) {
     if (err instanceof LibrusError && err.kind === 'network') throw err;
+    if (again && err instanceof LibrusError && err.kind === 'nomessages') {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      return loadMessages(false);
+    }
     return { available: !(err instanceof LibrusError && err.kind === 'nomessages'), unread: 0, inbox: [] };
   }
 }

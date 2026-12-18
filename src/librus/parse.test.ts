@@ -114,3 +114,8 @@ test('redirect targets are resolved against the page that sent them', () => {
   assert.equal(p.resolveUrl(base, 'Grant?x=1'), 'https://api.librus.pl/OAuth/Grant?x=1');
   assert.equal(p.resolveUrl(base, '//portal.librus.pl/rodzina'), 'https://portal.librus.pl/rodzina');
 });
+
+test('grades shown in red', () => {
+  for (const bad of ['np', 'Np', 'bz', '1', '1+', '2', '2-', '2+']) assert.equal(p.isBadGrade(bad), true, bad);
+  for (const fine of ['3-', '3', '4+', '5', '6', '10', '12', '+', 'zw']) assert.equal(p.isBadGrade(fine), false, fine);
+});

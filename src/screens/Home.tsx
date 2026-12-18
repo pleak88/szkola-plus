@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { clock, longDate, parseDate, weekday, when } from '../dates';
 import { t } from '../i18n';
 import { iso } from '../librus/api';
-import type { Lesson } from '../librus/parse';
+import { isBadGrade, type Lesson } from '../librus/parse';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
 import { Body, Card, Head, Pill, Row, StudentChip, Tile, Txt, s } from '../ui';
@@ -38,14 +38,19 @@ export function Home() {
 
   const today = iso(now);
   const next = nextLesson(snapshot.timetable, now);
-  const latest = snapshot.grades.filter((g) => !g.final).sort((a, b) => b.addDate.localeCompare(a.addDate)).slice(0, 2);
+  const latest = snapshot.grades.filter((g) => !g.final).sort((a, b) => b.addDate.localeCompare(a.addDate)).slice(0, 4);
   const upcoming = Object.keys(snapshot.timetable).filter((d) => d >= today).sort().slice(0, 7);
   const changed = upcoming.flatMap((d) => snapshot.timetable[d]).filter((l) => l.canceled || l.substitution);
   const changes = changed.length;
   const tasks = snapshot.assignments.filter((a) => a.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const tests = snapshot.events.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const newNotices = snapshot.notices.filter((n) => !n.wasRead);
-  const firstUnread = snapshot.messages.inbox.find((m) => !m.read);
+  // Today's lessons, or the next school day's once today is over.
+  const planDay = Object.keys(snapshot.timetable).sort().find((d) => d >= today && snapshot.timetable[d].some((l) => !l.canceled && (d > today || l.to > clock(now))));
+  const planLessons = planDay ? snapshot.timetable[planDay].filter((l) => !l.canceled) : [];
+  const planSub = planDay
+    ? `${planDay === today ? t.today : weekday(parseDate(planDay) as Date)} · ${planLessons.length} ${t.lessonsCount} · ${planLessons[0].from}–${planLessons[planLessons.length - 1].to}`
+    : t.noLessonsSoon;
 
   let nextSub = '';
   if (next) {
@@ -73,51 +78,61 @@ export function Home() {
         </Card>
       ) : null}
 
-      <View style={{ flexDirection: 'row', gap: 12, marginHorizontal: 16, marginTop: 16, height: 206 }}>
+      <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: 16, marginTop: 14, height: 148 }}>
         <Pressable style={{ flex: 1.12 }} onPress={() => push({ name: 'plan', view: 0 })}>
-          <LinearGradient colors={th.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 30, padding: 16, paddingHorizontal: 18 }}>
-            <Txt style={{ color: '#fff', opacity: 0.85, fontSize: 14, fontWeight: '700' }}>{t.nextLesson}</Txt>
+          <LinearGradient colors={th.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 26, paddingVertical: 12, paddingHorizontal: 16 }}>
+            <Txt style={{ color: '#fff', opacity: 0.85, fontSize: 13, fontWeight: '700' }}>{t.nextLesson}</Txt>
             <View style={{ flex: 1 }} />
             {next ? (
               <>
-                <Txt numberOfLines={1} adjustsFontSizeToFit style={{ color: '#fff', fontSize: 50, lineHeight: 54, fontWeight: '800', letterSpacing: -1.5 }}>{next.lesson.from}</Txt>
-                <Txt numberOfLines={1} style={{ color: '#fff', fontSize: 19, fontWeight: '700', marginTop: 4 }}>{next.lesson.subject}</Txt>
-                <Txt numberOfLines={1} style={{ color: '#fff', opacity: 0.82, fontSize: 14 }}>{nextSub}</Txt>
+                <Txt numberOfLines={1} adjustsFontSizeToFit style={{ color: '#fff', fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -1.2 }}>{next.lesson.from}</Txt>
+                <Txt numberOfLines={1} style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{next.lesson.subject}</Txt>
+                <Txt numberOfLines={1} style={{ color: '#fff', opacity: 0.82, fontSize: 13 }}>{nextSub}</Txt>
               </>
             ) : (
               <>
-                <Txt style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>{t.noLessons}</Txt>
-                <Txt style={{ color: '#fff', opacity: 0.82, fontSize: 14 }}>{t.noLessonsSoon}</Txt>
+                <Txt style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{t.noLessons}</Txt>
+                <Txt style={{ color: '#fff', opacity: 0.82, fontSize: 13 }}>{t.noLessonsSoon}</Txt>
               </>
             )}
           </LinearGradient>
         </Pressable>
-        <View style={{ flex: 1, gap: 12 }}>
-          {latest.length === 0 ? (
-            <Card style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Txt style={{ color: th.ink2 }}>{t.noGrades}</Txt>
-            </Card>
-          ) : (
-            latest.map((g) => (
-              <Pressable key={g.id} style={{ flex: 1 }} onPress={() => setTab(1)}>
-                <LinearGradient colors={th.amber} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 26, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Txt style={{ color: th.amberInk, fontSize: 34, fontWeight: '800', letterSpacing: -1.5 }}>{g.value}</Txt>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Txt numberOfLines={1} style={{ color: th.amberInk, fontSize: 14, fontWeight: '700' }}>{g.subject}</Txt>
-                    <Txt numberOfLines={1} style={{ color: th.amberInk, opacity: 0.78, fontSize: 12 }}>{when(g.addDate)}</Txt>
-                  </View>
-                </LinearGradient>
-              </Pressable>
-            ))
-          )}
+        <View style={{ flex: 1, gap: 10 }}>
+          <Pressable style={{ flex: 1.25 }} onPress={() => setTab(1)}>
+            <LinearGradient colors={th.amber} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 22, paddingHorizontal: 12, justifyContent: 'center', gap: 6 }}>
+              <Txt style={{ color: th.amberInk, opacity: 0.8, fontSize: 13, fontWeight: '700' }}>{t.recentGrades}</Txt>
+              {latest.length === 0 ? (
+                <Txt style={{ color: th.amberInk, fontSize: 15, fontWeight: '700' }}>{t.noGrades}</Txt>
+              ) : (
+                <View style={{ flexDirection: 'row', gap: 5 }}>
+                  {latest.map((g) => {
+                    const bad = isBadGrade(g.value);
+                    return (
+                      <View key={g.id} style={{ minWidth: 30, height: 30, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: bad ? '#fff' : 'rgba(255,255,255,0.45)' }}>
+                        <Txt style={{ color: bad ? '#d92d20' : th.amberInk, fontSize: 15, fontWeight: '800', letterSpacing: -0.4 }}>{g.value}</Txt>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </LinearGradient>
+          </Pressable>
+          <Card onPress={() => setTab(2)} style={{ flex: 1, borderRadius: 22, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Tile cat="m" icon="mail-outline" size={34} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt numberOfLines={1} style={{ fontSize: 14, fontWeight: '700' }}>{t.messages}</Txt>
+              <Txt numberOfLines={1} style={{ fontSize: 12, color: snapshot.messages.unread ? th.accent : th.ink2, fontWeight: snapshot.messages.unread ? '800' : '500' }}>
+                {!snapshot.messages.available ? t.messagesOff : snapshot.messages.unread ? `${snapshot.messages.unread} ${t.newOnes}` : t.noNew}
+              </Txt>
+            </View>
+          </Card>
         </View>
       </View>
 
       <View style={s.list}>
         <Row
-          cat="m" icon="mail-outline" title={t.messages} onPress={() => setTab(2)}
-          sub={!snapshot.messages.available ? t.messagesOff : firstUnread ? `${firstUnread.sender}: ${firstUnread.topic}` : t.noNewMessages}
-          right={snapshot.messages.unread ? <Pill cat="m">{snapshot.messages.unread}</Pill> : null}
+          cat="m" icon="calendar-outline" title={t.plan} onPress={() => push({ name: 'plan', view: 0 })}
+          sub={planSub}
         />
         <Row
           cat="h" icon="checkbox-outline" title={t.homework} onPress={() => push({ name: 'plan', view: 2 })}

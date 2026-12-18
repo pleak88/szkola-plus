@@ -5,7 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { when } from '../dates';
 import { t } from '../i18n';
 import { iso } from '../librus/api';
-import { average, type Grade } from '../librus/parse';
+import { average, isBadGrade, type Grade } from '../librus/parse';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
 import { Body, Card, Center, Head, Seg, Sheet, StudentChip, Txt } from '../ui';
@@ -14,7 +14,9 @@ function Chip({ grade, fresh, big }: { grade: Grade; fresh: boolean; big?: boole
   const th = useTheme();
   const size = big ? 46 : 27;
   const box = { width: size, height: size, borderRadius: size / 3, alignItems: 'center' as const, justifyContent: 'center' as const };
-  const label = <Txt style={{ fontSize: big ? 21 : 13, fontWeight: '800', letterSpacing: -0.5, color: fresh || big ? th.amberInk : th.ink }}>{grade.value}</Txt>;
+  const bad = isBadGrade(grade.value);
+  const label = <Txt style={{ fontSize: big ? 21 : 13, fontWeight: '800', letterSpacing: -0.5, color: bad ? th.cat.t.fg : fresh || big ? th.amberInk : th.ink }}>{grade.value}</Txt>;
+  if (bad) return <View style={[box, { backgroundColor: th.cat.t.bg }, fresh && !big && { borderWidth: 2, borderColor: th.accent }]}>{label}</View>;
   if (!fresh && !big) return <View style={[box, { backgroundColor: th.track }]}>{label}</View>;
   return (
     <LinearGradient colors={th.amber} style={[box, fresh && !big && { borderWidth: 2, borderColor: th.accent }]}>
@@ -69,7 +71,7 @@ export function Grades() {
                 <View style={{ flexDirection: 'row', gap: 4 }}>
                   {subject.list.filter((g) => !g.final).slice(0, 6).map((g) => <Chip key={g.id} grade={g} fresh={!seenGrades.has(g.id)} />)}
                 </View>
-                <Txt style={{ width: 36, textAlign: 'right', fontSize: 14, fontWeight: avg === null ? '600' : '800', color: avg === null ? th.ink3 : th.ink }}>
+                <Txt style={{ width: 36, textAlign: 'right', fontSize: 14, fontWeight: avg === null ? '600' : '800', color: avg === null ? th.ink3 : avg < 3 ? th.cat.t.fg : th.ink }}>
                   {avg === null ? '–' : avg.toFixed(2).replace('.', ',')}
                 </Txt>
               </Pressable>
@@ -82,7 +84,7 @@ export function Grades() {
         {opened ? (
           <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
             <Txt style={{ fontSize: 24, fontWeight: '800', letterSpacing: -0.4 }}>{opened.name}</Txt>
-            <Txt style={{ color: th.ink2, marginBottom: 6 }}>
+            <Txt style={{ color: (average(opened.list) ?? 6) < 3 ? th.cat.t.fg : th.ink2, marginBottom: 6 }}>
               {average(opened.list) === null ? '' : `${t.average} ${(average(opened.list) as number).toFixed(2).replace('.', ',')}`}
             </Txt>
             {opened.list.map((g) => (

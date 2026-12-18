@@ -148,9 +148,9 @@ function LessonRow({ lesson, now, past }: { lesson: Lesson; now: boolean; past: 
   const ink2 = now ? 'rgba(255,255,255,0.85)' : th.ink2;
   const inner = (
     <>
-      <View style={{ width: 46, alignItems: 'center' }}>
-        <Txt style={{ fontSize: 16, fontWeight: '800', color: ink }}>{lesson.from}</Txt>
-        <Txt style={{ fontSize: 12, fontWeight: '600', color: ink2 }}>{`${t.lesson} ${lesson.no ?? ''}`}</Txt>
+      <View style={{ width: 54, alignItems: 'center' }}>
+        <Txt numberOfLines={1} style={{ fontSize: 16, fontWeight: '800', color: ink }}>{lesson.from}</Txt>
+        <Txt numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: ink2 }}>{lesson.to}</Txt>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt numberOfLines={1} style={[s.title, { color: lesson.canceled ? th.ink2 : ink, textDecorationLine: lesson.canceled ? 'line-through' : 'none' }]}>{lesson.subject}</Txt>
