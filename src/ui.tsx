@@ -197,14 +197,32 @@ export function Center({ cat, icon, title, text, children }: { cat: Cat; icon: I
 }
 
 // A scrolling screen body: pull down to reload, room for the tab bar below.
-export function Body({ children, top = true, refreshable = true }: { children: React.ReactNode; top?: boolean; refreshable?: boolean }) {
+type Swipe = { value: number; count: number; onChange: (value: number) => void };
+
+// `swipe`: a horizontal swipe anywhere on the screen moves the segmented
+// control one step. The left edge is left to the back gesture.
+export function Body({ children, top = true, refreshable = true, swipe }: { children: React.ReactNode; top?: boolean; refreshable?: boolean; swipe?: Swipe }) {
   const th = useTheme();
   const insets = useSafeAreaInsets();
   const { loading, refresh } = useApp();
   // The system spinner belongs to a pull only; loads the app starts itself
   // stay quiet.
   const [pulled, setPulled] = useState(false);
+  const swipeRef = useRef(swipe);
+  swipeRef.current = swipe;
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (e, g) => swipeRef.current !== undefined && e.nativeEvent.pageX - g.dx > 28 && Math.abs(g.dx) > 24 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
+      onPanResponderRelease: (_e, g) => {
+        const sw = swipeRef.current;
+        if (!sw || Math.abs(g.dx) < 50) return;
+        const next = sw.value + (g.dx < 0 ? 1 : -1);
+        if (next >= 0 && next < sw.count) sw.onChange(next);
+      },
+    }),
+  ).current;
   return (
+    <View style={{ flex: 1 }} {...pan.panHandlers}>
     <ScrollView
       contentContainerStyle={{ paddingTop: top ? insets.top + 6 : 0, paddingBottom: insets.bottom + 110 }}
       refreshControl={refreshable ? <RefreshControl refreshing={pulled && loading} onRefresh={() => { setPulled(true); void refresh().finally(() => setPulled(false)); }} tintColor={th.accent} /> : undefined}
@@ -213,6 +231,7 @@ export function Body({ children, top = true, refreshable = true }: { children: R
     >
       {children}
     </ScrollView>
+    </View>
   );
 }
 

@@ -44,7 +44,7 @@ export function Plan({ route }: { route: Extract<Route, { name: 'plan' }> }) {
   const numbers = [...new Set(days.flatMap((d) => (timetable[iso(d)] ?? []).map((l) => l.no ?? 0)))].sort((a, b) => a - b);
 
   return (
-    <Body>
+    <Body swipe={{ value: view, count: 3, onChange: setView }}>
       <BackBar />
       <Head title={t.plan} />
       <Seg options={[t.day, t.week, tasks.length + tests.length ? `${t.homework} · ${tasks.length + tests.length}` : t.homework]} value={view} onChange={setView} />

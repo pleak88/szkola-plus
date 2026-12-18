@@ -82,7 +82,7 @@ export function Messages() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Body>
+      <Body swipe={{ value: box, count: 3, onChange: setBox }}>
         <Head title={t.messages} right={<StudentChip />} />
         <Seg options={[unread ? `${t.inbox} · ${unread}` : t.inbox, t.outbox, t.archive]} value={box} onChange={setBox} />
         {box !== 0 && other.failed ? (

@@ -50,7 +50,7 @@ export function Grades() {
   const opened = subjects.find((x) => x.name === open);
 
   return (
-    <Body>
+    <Body swipe={{ value: semester, count: 2, onChange: setSemester }}>
       <Head title={t.tabGrades} right={<StudentChip />} />
       <Seg options={[`${t.semester} 1`, `${t.semester} 2`]} value={semester} onChange={setSemester} />
       {!snapshot ? (
