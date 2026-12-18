@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import type { Mailbox } from '../librus/api';
 import { LibrusError } from '../librus/http';
 import { MESSAGE_MAX_TEXT, MESSAGE_MAX_TOPIC, replyTopic, type FullMessage, type MessageItem, type Recipient } from '../librus/parse';
+import { KidsLoader } from '../Mascot';
 import { useApp, type Route } from '../store';
 import { FONT, useTheme, type Cat } from '../theme';
 import { BackBar, Body, Btn, Card, Center, Head, Seg, StudentChip, Tile, Txt, s } from '../ui';
@@ -47,7 +48,17 @@ export function Messages() {
     if (box !== 0) load(box);
   }, [box, load]);
 
-  if (snapshot && !snapshot.messages.available) {
+  // A refresh is still asking Librus: not yet "no messages module".
+  if (!snapshot || (loading && !snapshot.messages.available)) {
+    return (
+      <Body>
+        <Head title={t.messages} right={<StudentChip />} />
+        <KidsLoader title={t.loadingMessages} text={t.loadingWait} />
+      </Body>
+    );
+  }
+
+  if (!snapshot.messages.available) {
     return (
       <Body>
         <Head title={t.messages} right={<StudentChip />} />
@@ -71,7 +82,7 @@ export function Messages() {
             <Btn ghost label={t.retry} onPress={() => load(box)} />
           </Center>
         ) : list === null ? (
-          <ActivityIndicator style={{ marginTop: 60 }} color={th.accent} />
+          <KidsLoader title={t.loadingMessages} text={t.loadingWait} />
         ) : list.length === 0 ? (
           <Center cat="m" icon="mail-outline" title={t.emptyBox} text={t.emptyBoxText} />
         ) : (

@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Animated, PanResponder, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import { Home } from './src/screens/Home';
 import { Login } from './src/screens/Login';
 import { Compose, MessageView, Messages } from './src/screens/Messages';
 import { AttendanceScreen, More, NoticesScreen, SettingsScreen } from './src/screens/More';
+import { Splash } from './src/Mascot';
 import { Plan } from './src/screens/Plan';
 import { AppProvider, useApp } from './src/store';
 import { useTheme } from './src/theme';
@@ -67,12 +68,14 @@ function Root() {
 }
 
 export default function App() {
+  const [splash, setSplash] = useState(true);
   return (
     <SafeAreaProvider>
       <AppProvider>
         <Background>
           <Root />
         </Background>
+        {splash ? <Splash onDone={() => setSplash(false)} /> : null}
         <StatusBar style="auto" />
       </AppProvider>
     </SafeAreaProvider>

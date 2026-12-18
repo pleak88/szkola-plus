@@ -6,6 +6,7 @@ import { clock, longDate, parseDate, weekday, when } from '../dates';
 import { t } from '../i18n';
 import { iso } from '../librus/api';
 import { isBadGrade, type Lesson } from '../librus/parse';
+import { KidsLoader } from '../Mascot';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
 import { Body, Card, Head, Pill, Row, StudentChip, Tile, Txt, s } from '../ui';
@@ -31,7 +32,7 @@ export function Home() {
     return (
       <Body>
         <Head title={t.today} sub={longDate(now)} />
-        <Txt style={{ margin: 20, color: th.ink2 }}>{problem ? t.loadFailedText : t.loading}</Txt>
+        {problem ? <Txt style={{ margin: 20, color: th.ink2 }}>{t.loadFailedText}</Txt> : <KidsLoader title={t.loadingData} text={t.loadingWait} />}
       </Body>
     );
   }
