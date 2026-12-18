@@ -29,26 +29,31 @@ function Avatar({ name }: { name: string }) {
   );
 }
 
+function pause(tries: number): number {
+  return Math.min(60000, 5000 * 2 ** tries);
+}
+
 export function Messages() {
   const th = useTheme();
   const insets = useSafeAreaInsets();
-  const { snapshot, push, refresh, refreshMessages, loading } = useApp();
-  // A refusal is asked again by itself a few times before it is believed.
+  const { snapshot, push, refreshMessages, loading } = useApp();
+  // Not loaded yet (a refusal, a cut connection): asked again by itself for
+  // as long as the screen is open, with growing pauses up to a minute.
   const [tries, setTries] = useState(0);
-  const denied = snapshot !== null && !snapshot.messages.available;
+  const pending = snapshot !== null && !snapshot.messages.available;
   useEffect(() => {
-    if (!denied || loading || tries >= 3) return;
-    const timer = setTimeout(() => void refreshMessages().finally(() => setTries((n) => n + 1)), 5000);
+    if (!pending || loading) return;
+    const timer = setTimeout(() => void refreshMessages().finally(() => setTries((n) => n + 1)), pause(tries));
     return () => clearTimeout(timer);
-  }, [denied, loading, tries, refreshMessages]);
+  }, [pending, loading, tries, refreshMessages]);
   const [box, setBox] = useState(0);
-  const [other, setOther] = useState<{ box: number; list: MessageItem[] | null; failed: boolean }>({ box: 0, list: null, failed: false });
+  const [other, setOther] = useState<{ box: number; list: MessageItem[] | null; failed: number }>({ box: 0, list: null, failed: 0 });
 
-  const load = useCallback((index: number) => {
-    setOther({ box: index, list: null, failed: false });
+  const load = useCallback((index: number, failed = 0) => {
+    setOther({ box: index, list: null, failed });
     backend.listMessages(BOXES[index]).then(
-      (list) => setOther((o) => (o.box === index ? { box: index, list, failed: false } : o)),
-      () => setOther((o) => (o.box === index ? { box: index, list: null, failed: true } : o)),
+      (list) => setOther((o) => (o.box === index ? { box: index, list, failed: 0 } : o)),
+      () => setOther((o) => (o.box === index ? { box: index, list: null, failed: failed + 1 } : o)),
     );
   }, []);
 
@@ -56,23 +61,18 @@ export function Messages() {
     if (box !== 0) load(box);
   }, [box, load]);
 
-  // A refresh is still asking Librus: not yet "no messages module".
-  if (!snapshot || (denied && (loading || tries < 3))) {
+  // The other folders are asked again the same way.
+  useEffect(() => {
+    if (box === 0 || other.box !== box || other.failed === 0) return;
+    const timer = setTimeout(() => load(box, other.failed), pause(other.failed - 1));
+    return () => clearTimeout(timer);
+  }, [box, other, load]);
+
+  if (!snapshot || pending) {
     return (
       <Body refreshable={false}>
         <Head title={t.messages} right={<StudentChip />} />
         <KidsLoader title={t.loadingMessages} text={t.loadingWait} />
-      </Body>
-    );
-  }
-
-  if (!snapshot.messages.available) {
-    return (
-      <Body>
-        <Head title={t.messages} right={<StudentChip />} />
-        <Center cat="m" icon="lock-closed-outline" title={t.noModuleTitle} text={t.noModuleText}>
-          <Btn ghost label={t.checkAgain} busy={loading} onPress={() => setTries(0)} />
-        </Center>
       </Body>
     );
   }
@@ -85,11 +85,7 @@ export function Messages() {
       <Body swipe={{ value: box, count: 3, onChange: setBox }}>
         <Head title={t.messages} right={<StudentChip />} />
         <Seg options={[unread ? `${t.inbox} · ${unread}` : t.inbox, t.outbox, t.archive]} value={box} onChange={setBox} />
-        {box !== 0 && other.failed ? (
-          <Center cat="t" icon="cloud-offline-outline" title={t.loadFailed} text={t.loadFailedText}>
-            <Btn ghost label={t.retry} onPress={() => load(box)} />
-          </Center>
-        ) : list === null ? (
+        {list === null ? (
           <KidsLoader title={t.loadingMessages} text={t.loadingWait} />
         ) : list.length === 0 ? (
           <Center cat="m" icon="mail-outline" title={t.emptyBox} text={t.emptyBoxText} />

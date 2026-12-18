@@ -41,14 +41,11 @@ async function optional(endpoint: string, params?: Record<string, string>): Prom
   }
 }
 
+// Resolves only with what Librus really answered; an empty inbox means
+// Librus said there are no messages. Any failure throws.
 export async function loadMessages(): Promise<Snapshot['messages']> {
-  try {
-    const [unread, list] = await Promise.all([getMessages('inbox/unreadMessagesCount'), listMessages('inbox')]);
-    return { available: true, unread: p.parseUnreadCount(unread), inbox: list };
-  } catch (err) {
-    if (err instanceof LibrusError && err.kind === 'network') throw err;
-    return { available: !(err instanceof LibrusError && err.kind === 'nomessages'), unread: 0, inbox: [] };
-  }
+  const [unread, list] = await Promise.all([getMessages('inbox/unreadMessagesCount'), listMessages('inbox')]);
+  return { available: true, unread: p.parseUnreadCount(unread), inbox: list };
 }
 
 export async function loadSnapshot(): Promise<Snapshot> {
