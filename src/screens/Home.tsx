@@ -84,7 +84,7 @@ export function Home() {
       ) : null}
 
       <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: 16, marginTop: 14, height: 132 }}>
-        <Pressable style={{ flex: 1.12 }} onPress={() => push({ name: 'plan', view: 0 })}>
+        <Pressable style={{ flex: 1.12 }} onPress={() => push({ name: 'plan' })}>
           <LinearGradient colors={th.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 26, paddingHorizontal: 16, justifyContent: 'center' }}>
             <Txt style={{ color: '#fff', opacity: 0.85, fontSize: 13, fontWeight: '700' }}>{t.nextLesson}</Txt>
             {next ? (
@@ -121,7 +121,7 @@ export function Home() {
               )}
             </LinearGradient>
           </Pressable>
-          <Card onPress={() => push({ name: 'plan', view: 0 })} style={{ flex: 1, borderRadius: 22, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Card onPress={() => push({ name: 'plan' })} style={{ flex: 1, borderRadius: 22, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Tile cat="p" icon="calendar-outline" size={34} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt numberOfLines={1} style={{ fontSize: 14, fontWeight: '700' }}>{t.plan}</Txt>
@@ -133,17 +133,17 @@ export function Home() {
 
       <View style={s.list}>
         <Row
-          cat="h" icon="checkbox-outline" title={t.homework} onPress={() => push({ name: 'plan', view: 2 })}
+          cat="h" icon="checkbox-outline" title={t.homework} onPress={() => push({ name: 'tasks' })}
           sub={tasks.length ? `${tasks.length} ${t.toDo} · ${tasks[0].topic}` : t.nothingToDo}
           right={tasks.length ? <Pill cat="h">{tasks.length}</Pill> : null}
         />
         <Row
-          cat="t" icon="pencil-outline" title={t.tests} onPress={() => push({ name: 'plan', view: 2 })}
+          cat="t" icon="pencil-outline" title={t.tests} onPress={() => push({ name: 'tasks' })}
           sub={tests.length ? `${tests[0].subject || tests[0].category} · ${when(tests[0].date)}` : t.noTests}
           right={tests.length ? <Pill cat="t">{tests.length}</Pill> : null}
         />
         <Row
-          cat="m" icon="swap-horizontal-outline" title={t.planChanges} onPress={() => push({ name: 'plan', view: 1 })}
+          cat="m" icon="swap-horizontal-outline" title={t.planChanges} onPress={() => push({ name: 'changes' })}
           sub={changes ? `${changed[0].subject} · ${changed[0].canceled ? t.canceled.toLowerCase() : t.substitution}` : t.noChanges}
           right={changes ? <Pill cat="m">{changes}</Pill> : null}
         />

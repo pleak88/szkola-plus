@@ -15,7 +15,9 @@ const SEEN_KEY = 'seenGrades.v1';
 const REFRESH_AFTER_MS = 5 * 60 * 1000;
 
 export type Route =
-  | { name: 'plan'; view: 0 | 1 | 2 }
+  | { name: 'plan' }
+  | { name: 'tasks' }
+  | { name: 'changes' }
   | { name: 'attendance' }
   | { name: 'notices' }
   | { name: 'settings' }

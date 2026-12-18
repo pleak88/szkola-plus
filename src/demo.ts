@@ -28,7 +28,7 @@ const school = [
 ];
 const week = monday(now);
 const timetable: Snapshot['timetable'] = {};
-for (let i = 0; i < 14; i += 1) {
+for (let i = -7; i < 14; i += 1) {
   const d = new Date(week);
   d.setDate(week.getDate() + i);
   timetable[iso(d)] = d.getDay() === 0 || d.getDay() === 6 ? [] : school;

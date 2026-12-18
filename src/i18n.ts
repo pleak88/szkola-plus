@@ -53,7 +53,10 @@ const pl = {
   noTests: 'Brak zapowiedzianych',
   planChanges: 'Zmiany w planie',
   changesShort: 'Zmiany',
-  noChanges: 'Bez zmian w tym tygodniu',
+  noChanges: 'Bez zmian w planie',
+  weekPrev: 'Poprzedni',
+  weekThis: 'Ten tydzień',
+  weekNext: 'Następny',
   notices: 'Ogłoszenia',
   noNotices: 'Brak nowych ogłoszeń',
 

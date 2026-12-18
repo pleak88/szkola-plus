@@ -55,10 +55,12 @@ export async function loadSnapshot(): Promise<Snapshot> {
   const week = monday(new Date());
   const nextWeek = new Date(week);
   nextWeek.setDate(week.getDate() + 7);
+  const lastWeek = new Date(week);
+  lastWeek.setDate(week.getDate() - 7);
 
   // `Me` first and alone: it renews a dead session once, before the burst.
   const me = await getData('Me');
-  const [cls, subjectsRaw, usersRaw, roomsRaw, catsRaw, commentsRaw, gradesRaw, tt1, tt2, eventsRaw, eventCatsRaw, assignmentsRaw, noticesRaw, attRaw, attTypes, lessons] =
+  const [cls, subjectsRaw, usersRaw, roomsRaw, catsRaw, commentsRaw, gradesRaw, tt1, tt2, eventsRaw, eventCatsRaw, assignmentsRaw, noticesRaw, attRaw, attTypes, lessons, tt0] =
     await Promise.all([
       optional('Classes'),
       optional('Subjects'),
@@ -76,6 +78,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
       optional('Attendances'),
       optional('Attendances/Types'),
       optional('Lessons'),
+      optional('Timetables', { weekStart: iso(lastWeek) }),
     ]);
   // After the burst, not inside it: setting the messages up may log in
   // again, which replaces the cookies. Their failure never fails the rest;
@@ -98,7 +101,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
     fetchedAt: Date.now(),
     student: { ...p.parseMe(me), className: klass.name, endFirstSemester: klass.endFirstSemester },
     grades: p.parseGrades(gradesRaw, { subjects, teachers, categories: p.parseGradeCategories(catsRaw), comments: p.parseCommentMap(commentsRaw) }),
-    timetable: { ...p.parseTimetable(tt1, ref), ...p.parseTimetable(tt2, ref) },
+    timetable: { ...p.parseTimetable(tt0, ref), ...p.parseTimetable(tt1, ref), ...p.parseTimetable(tt2, ref) },
     events: p.parseEvents(eventsRaw, { subjects, categories: p.idNameMap(eventCatsRaw, 'Categories') }),
     assignments: p.parseAssignments(assignmentsRaw, teachers),
     notices: p.parseNotices(noticesRaw, teachers),
