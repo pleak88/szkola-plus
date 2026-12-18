@@ -85,8 +85,9 @@ async function raw(url: string, init: RequestInit = {}, trail?: string[]): Promi
     let response: Response;
     try {
       response = await send(current, { ...options, redirect: 'manual', signal: controller.signal, headers: { 'User-Agent': USER_AGENT, ...(options.headers as object) } });
-    } catch {
-      throw new LibrusError('network', 'No answer from Librus.');
+    } catch (err) {
+      // Host and the system's own words only: no path, no parameters.
+      throw new LibrusError('network', `${host(current)}: ${String(err).slice(0, 90)}`);
     } finally {
       clearTimeout(timer);
     }

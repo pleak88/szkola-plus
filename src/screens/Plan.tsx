@@ -167,5 +167,5 @@ function LessonRow({ lesson, now, past }: { lesson: Lesson; now: boolean; past: 
   const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 13, minHeight: now ? 78 : 66, paddingLeft: 14, paddingRight: 16, borderRadius: 24 };
   if (now) return <LinearGradient colors={th.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={box}>{inner}</LinearGradient>;
   if (lesson.canceled) return <View style={[box, { borderWidth: 2, borderStyle: 'dashed', borderColor: th.cat.t.fg }]}>{inner}</View>;
-  return <Card style={[box, past && { opacity: 0.6 }]}>{inner}</Card>;
+  return <Card style={[box, past && { opacity: 0.8 }]}>{inner}</Card>;
 }

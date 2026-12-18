@@ -94,7 +94,7 @@ export function Grades() {
 
       <Sheet visible={opened !== undefined} onClose={() => setOpen(null)}>
         {opened ? (
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
+          <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}>
             <Txt style={{ fontSize: 24, fontWeight: '800', letterSpacing: -0.4 }}>{opened.name}</Txt>
             <Txt style={{ color: (average(opened.list) ?? 6) < 3 ? th.cat.t.fg : th.ink2, marginBottom: 6 }}>
               {[

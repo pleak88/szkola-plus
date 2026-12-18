@@ -1,8 +1,8 @@
 // Shared building blocks of the screens: text, cards, rows, the tab bar.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Modal, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from './i18n';
@@ -219,13 +219,30 @@ export function Body({ children, top = true, refreshable = true }: { children: R
 export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: React.ReactNode }) {
   const th = useTheme();
   const insets = useSafeAreaInsets();
+  // Dragged down by the handle (or any part that does not scroll) to close.
+  const drag = useRef(new Animated.Value(0)).current;
+  const close = useRef(onClose);
+  close.current = onClose;
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => g.dy > 8 && g.dy > Math.abs(g.dx),
+      onPanResponderMove: (_e, g) => drag.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy > 90 || g.vy > 0.6) close.current();
+        else Animated.spring(drag, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+      },
+      onPanResponderTerminate: () => drag.setValue(0),
+    }),
+  ).current;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onShow={() => drag.setValue(0)}>
       <Pressable style={{ flex: 1, backgroundColor: th.dim }} onPress={onClose} />
-      <View style={{ backgroundColor: th.solid, borderTopLeftRadius: 34, borderTopRightRadius: 34, paddingTop: 10, paddingBottom: insets.bottom + 16, maxHeight: '82%', marginTop: -34 }}>
-        <View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: th.track, alignSelf: 'center', marginBottom: 12 }} />
+      <Animated.View {...pan.panHandlers} style={{ backgroundColor: th.solid, borderTopLeftRadius: 34, borderTopRightRadius: 34, paddingBottom: insets.bottom + 16, maxHeight: '82%', marginTop: -34, transform: [{ translateY: drag }] }}>
+        <View style={{ paddingTop: 12, paddingBottom: 18 }}>
+          <View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: th.track, alignSelf: 'center' }} />
+        </View>
         {children}
-      </View>
+      </Animated.View>
     </Modal>
   );
 }

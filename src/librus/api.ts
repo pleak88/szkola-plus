@@ -58,9 +58,6 @@ export async function loadSnapshot(): Promise<Snapshot> {
 
   // `Me` first and alone: it renews a dead session once, before the burst.
   const me = await getData('Me');
-  // Before the burst: setting the messages up may log in again, which
-  // replaces the cookies the other requests travel with.
-  const messages = await loadMessages();
   const [cls, subjectsRaw, usersRaw, roomsRaw, catsRaw, commentsRaw, gradesRaw, tt1, tt2, eventsRaw, eventCatsRaw, assignmentsRaw, noticesRaw, attRaw, attTypes, lessons] =
     await Promise.all([
       optional('Classes'),
@@ -80,6 +77,10 @@ export async function loadSnapshot(): Promise<Snapshot> {
       optional('Attendances/Types'),
       optional('Lessons'),
     ]);
+  // After the burst, not inside it: setting the messages up may log in
+  // again, which replaces the cookies. Their failure never fails the rest;
+  // the messages screen asks again by itself.
+  const messages = await loadMessages().catch(() => ({ available: false, unread: 0, inbox: [] }));
 
   // Schools often type subject names in lower case; shown with a capital.
   const subjects = p.idNameMap(subjectsRaw, 'Subjects');

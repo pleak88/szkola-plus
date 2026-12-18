@@ -26,7 +26,7 @@ function nextLesson(timetable: Record<string, Lesson[]>, now: Date): { lesson: L
 
 export function Home() {
   const th = useTheme();
-  const { snapshot, problem, refresh, push, setTab } = useApp();
+  const { snapshot, problem, problemDetail, refresh, push, setTab } = useApp();
   const now = new Date();
   if (!snapshot) {
     return (
@@ -54,9 +54,7 @@ export function Home() {
   // Today's lessons, or the next school day's once today is over.
   const planDay = Object.keys(snapshot.timetable).sort().find((d) => d >= today && snapshot.timetable[d].some((l) => !l.canceled && (d > today || l.to > clock(now))));
   const planLessons = planDay ? snapshot.timetable[planDay].filter((l) => !l.canceled) : [];
-  const planSub = planDay
-    ? `${planDay === today ? t.today : weekday(parseDate(planDay) as Date)} · ${planLessons.length} ${t.lessonsCount} · ${planLessons[0].from}–${planLessons[planLessons.length - 1].to}`
-    : t.noLessonsSoon;
+  const planShort = planLessons.length ? `${planLessons[0].from}–${planLessons[planLessons.length - 1].to}` : t.noLessons;
 
   let nextSub = '';
   if (next) {
@@ -77,6 +75,7 @@ export function Home() {
           <View style={{ flex: 1 }}>
             <Txt style={{ fontWeight: '700' }}>{problem === 'network' ? t.offlineTitle : t.problemTitle}</Txt>
             <Txt style={{ fontSize: 13, color: th.ink2 }}>{`${t.offlineData} ${when(`${iso(new Date(snapshot.fetchedAt))} ${clock(new Date(snapshot.fetchedAt))}`)}`}</Txt>
+            <Txt style={{ fontSize: 11, color: th.ink2 }}>{problemDetail}</Txt>
           </View>
           <Pressable onPress={() => void refresh()} hitSlop={10}>
             <Txt style={{ color: th.accent, fontWeight: '800', fontSize: 14 }}>{t.retry}</Txt>
@@ -122,23 +121,17 @@ export function Home() {
               )}
             </LinearGradient>
           </Pressable>
-          <Card onPress={() => push({ name: 'plan', view: 1 })} style={{ flex: 1, borderRadius: 22, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Tile cat={changes ? 't' : 'm'} icon="swap-horizontal-outline" size={34} />
+          <Card onPress={() => push({ name: 'plan', view: 0 })} style={{ flex: 1, borderRadius: 22, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Tile cat="p" icon="calendar-outline" size={34} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt numberOfLines={1} style={{ fontSize: 14, fontWeight: '700' }}>{t.changesShort}</Txt>
-              <Txt numberOfLines={1} style={{ fontSize: 12, color: changes ? th.cat.t.fg : th.ink2, fontWeight: changes ? '800' : '500' }}>
-                {changes ? `${changes} · ${changed[0].subject}` : t.noChanges}
-              </Txt>
+              <Txt numberOfLines={1} style={{ fontSize: 14, fontWeight: '700' }}>{t.plan}</Txt>
+              <Txt numberOfLines={1} style={{ fontSize: 12, color: th.ink2, fontWeight: '500' }}>{planShort}</Txt>
             </View>
           </Card>
         </View>
       </View>
 
       <View style={s.list}>
-        <Row
-          cat="p" icon="calendar-outline" title={t.plan} onPress={() => push({ name: 'plan', view: 0 })}
-          sub={planSub}
-        />
         <Row
           cat="h" icon="checkbox-outline" title={t.homework} onPress={() => push({ name: 'plan', view: 2 })}
           sub={tasks.length ? `${tasks.length} ${t.toDo} · ${tasks[0].topic}` : t.nothingToDo}
@@ -148,6 +141,11 @@ export function Home() {
           cat="t" icon="pencil-outline" title={t.tests} onPress={() => push({ name: 'plan', view: 2 })}
           sub={tests.length ? `${tests[0].subject || tests[0].category} · ${when(tests[0].date)}` : t.noTests}
           right={tests.length ? <Pill cat="t">{tests.length}</Pill> : null}
+        />
+        <Row
+          cat="m" icon="swap-horizontal-outline" title={t.planChanges} onPress={() => push({ name: 'plan', view: 1 })}
+          sub={changes ? `${changed[0].subject} · ${changed[0].canceled ? t.canceled.toLowerCase() : t.substitution}` : t.noChanges}
+          right={changes ? <Pill cat="m">{changes}</Pill> : null}
         />
         <Row
           cat="o" icon="megaphone-outline" title={t.notices} onPress={() => push({ name: 'notices' })}

@@ -28,6 +28,7 @@ interface AppValue {
   snapshot: Snapshot | null;
   loading: boolean;
   problem: ErrorKind | null;
+  problemDetail: string;
   seenGrades: Set<number>;
   // null: not known yet, or no notifications on this platform.
   notifications: boolean | null;
@@ -64,6 +65,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<ErrorKind | null>(null);
+  const [problemDetail, setProblemDetail] = useState('');
   const [seenGrades, setSeenGrades] = useState<Set<number>>(new Set());
   const [notifications, setNotifications] = useState<boolean | null>(null);
   const [tab, setTabState] = useState(0);
@@ -92,6 +94,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       const kind = kindOf(err);
       setProblem(kind);
+      setProblemDetail(String(err instanceof Error ? err.message : err).slice(0, 140));
       // A password Librus no longer accepts: back to the login screen.
       if (kind === 'credentials') setPhase('login');
     } finally {
@@ -147,6 +150,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       snapshot,
       loading,
       problem,
+      problemDetail,
       seenGrades,
       notifications,
       tab,
@@ -218,7 +222,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       push: (route) => setStack((s) => [...s, route]),
       pop: () => setStack((s) => s.slice(0, -1)),
     }),
-    [phase, username, snapshot, loading, problem, seenGrades, notifications, tab, stack, refresh],
+    [phase, username, snapshot, loading, problem, problemDetail, seenGrades, notifications, tab, stack, refresh],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
