@@ -34,10 +34,12 @@ export function Background({ children }: { children: React.ReactNode }) {
 // (and in the browser) the plain translucent fill.
 const GLASS = isLiquidGlassAvailable();
 
-function Glass({ radius, tint }: { radius: number; tint?: string }) {
+// `clear`: over a coloured block, so the colour stays and only the glass
+// rim and shine are added.
+export function Glass({ radius, tint, clear }: { radius: number; tint?: string; clear?: boolean }) {
   const th = useTheme();
   if (!GLASS) return null;
-  return <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme={th.dark ? 'dark' : 'light'} tintColor={tint} style={[StyleSheet.absoluteFill, { borderRadius: radius }]} />;
+  return <GlassView pointerEvents="none" glassEffectStyle={clear ? 'clear' : 'regular'} colorScheme={th.dark ? 'dark' : 'light'} tintColor={tint} style={[StyleSheet.absoluteFill, { borderRadius: radius }]} />;
 }
 
 export function Card({ style, children, onPress }: { style?: StyleProp<ViewStyle>; children: React.ReactNode; onPress?: () => void }) {

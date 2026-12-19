@@ -265,17 +265,56 @@ async function bootstrapMessages(): Promise<void> {
   retryLater(response.status);
   const text = await body(response);
   checkCaptcha(text);
-  if (text.includes('Brak dostępu')) throw new LibrusError('nomessages', 'The messages module is off for this account.');
+  if (text.includes('Brak dostępu')) throw new LibrusError('nomessages', `Brak dostepu on the messages page (HTTP ${response.status} ${host(response.url || '')}).`);
   messagesReady = true;
 }
 
-// One bootstrap at a time, shared by the requests that wait for it. No
-// login from here: a second login on a live session made Librus refuse
-// the messages for good (seen on the phone, 2026-12-18).
+// Forgets every cookie on the phone (nothing is sent to Librus).
+function clearCookies(): Promise<void> {
+  return new Promise((done) => {
+    try {
+      const net = NativeModules.Networking as { clearCookies?: (cb: () => void) => void } | undefined;
+      if (!net?.clearCookies) return done();
+      net.clearCookies(() => done());
+      setTimeout(done, 2000);
+    } catch {
+      done();
+    }
+  });
+}
+
+// One bootstrap at a time, shared by the requests that wait for it.
+//
+// "Brak dostępu" is what the page also says when the Synergia web session is
+// gone while the data API still answers. That is the state after every
+// relaunch: iOS keeps the API's lasting cookie but drops the web session's.
+// A login on top of the leftover cookies did not bring the session back
+// (seen on the phone, 2026-12-18/19), a login on a clean slate does - it is
+// what the first sign-in is. So: forget the cookies, sign in, ask again;
+// once per ten minutes at most.
+let cleanLoginAt = 0;
 let preparing: Promise<void> | null = null;
 
+async function prepare(): Promise<void> {
+  try {
+    await bootstrapMessages();
+  } catch (err) {
+    const denied = err instanceof LibrusError && err.kind === 'nomessages';
+    if (!denied || !credentials || Date.now() - cleanLoginAt < 10 * 60 * 1000) throw err;
+    cleanLoginAt = Date.now();
+    await clearCookies();
+    try {
+      await login(credentials.username, credentials.password);
+    } catch (again) {
+      // The messages stay unavailable; the reason says which step failed.
+      throw new LibrusError('nomessages', `clean login failed: ${again instanceof Error ? again.message : ''}`.slice(0, 110));
+    }
+    await bootstrapMessages();
+  }
+}
+
 function prepareMessages(): Promise<void> {
-  preparing ??= bootstrapMessages().finally(() => {
+  preparing ??= prepare().finally(() => {
     preparing = null;
   });
   return preparing;
@@ -385,10 +424,6 @@ export async function logout(): Promise<void> {
   } catch {
     // The local data is removed either way.
   }
-  try {
-    (NativeModules.Networking as { clearCookies?: (cb: () => void) => void } | undefined)?.clearCookies?.(() => {});
-  } catch {
-    // Not available on this platform.
-  }
+  await clearCookies();
   setCredentials(null);
 }

@@ -9,7 +9,7 @@ import { isBadGrade, type Lesson } from '../librus/parse';
 import { KidsLoader } from '../Mascot';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
-import { Body, Card, Head, Pill, Row, StudentChip, Tile, Txt, s } from '../ui';
+import { Body, Card, Head, Pill, Row, StudentChip, Tile, Txt, s, Glass } from '../ui';
 
 // The next lesson that has not started yet: today, else the first lesson of
 // the nearest school day in the loaded two weeks.
@@ -86,6 +86,7 @@ export function Home() {
       <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: 16, marginTop: 14, height: 132 }}>
         <Pressable style={{ flex: 1.12 }} onPress={() => push({ name: 'plan' })}>
           <LinearGradient colors={th.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 26, paddingHorizontal: 16, justifyContent: 'center' }}>
+            <Glass radius={26} clear />
             <Txt style={{ color: '#fff', opacity: 0.85, fontSize: 13, fontWeight: '700' }}>{t.nextLesson}</Txt>
             {next ? (
               <>
@@ -104,6 +105,7 @@ export function Home() {
         <View style={{ flex: 1, gap: 10 }}>
           <Pressable style={{ flex: 1.25 }} onPress={() => setTab(1)}>
             <LinearGradient colors={th.amber} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 22, paddingHorizontal: 12, justifyContent: 'center', gap: 6 }}>
+              <Glass radius={22} clear />
               <Txt style={{ color: th.amberInk, opacity: 0.8, fontSize: 13, fontWeight: '700' }}>{t.recentGrades}</Txt>
               {latest.length === 0 ? (
                 <Txt style={{ color: th.amberInk, fontSize: 15, fontWeight: '700' }}>{t.noGrades}</Txt>

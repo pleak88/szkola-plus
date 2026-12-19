@@ -86,14 +86,14 @@ export function NoticesScreen() {
         {notices.length === 0 ? <Txt style={{ color: th.ink2, margin: 6 }}>{t.noNotices}</Txt> : null}
         {notices.map((n) => (
           <Card key={n.id} onPress={() => {
-              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
               setOpen(open === n.id ? null : n.id);
               if (!n.wasRead) markNoticeRead(n.id);
             }} style={{ paddingVertical: 12, paddingHorizontal: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Avatar name={n.author || n.subject} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Txt numberOfLines={open === n.id ? undefined : 1} style={{ fontSize: 16, fontWeight: n.wasRead ? '600' : '800' }}>{n.subject}</Txt>
+                <Txt numberOfLines={2} style={{ fontSize: 16, fontWeight: n.wasRead ? '600' : '800' }}>{n.subject}</Txt>
                 <Txt numberOfLines={1} style={{ fontSize: 13, color: th.ink2 }}>{[n.author, when(n.startDate)].filter(Boolean).join(' · ')}</Txt>
               </View>
               {n.wasRead ? null : <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: th.accent }} />}
