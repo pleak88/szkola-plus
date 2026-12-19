@@ -1,11 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, LayoutAnimation, Pressable, View } from 'react-native';
 
 import { clock, parseDate, shortDate, when } from '../dates';
 import { t } from '../i18n';
 import { iso } from '../librus/api';
 import { useApp } from '../store';
+import { Avatar } from './Messages';
 import { useTheme } from '../theme';
 import { BackBar, Body, Card, Chevron, Head, Label, Pill, Row, Seg, Tag, Txt, s } from '../ui';
 
@@ -85,15 +86,22 @@ export function NoticesScreen() {
         {notices.length === 0 ? <Txt style={{ color: th.ink2, margin: 6 }}>{t.noNotices}</Txt> : null}
         {notices.map((n) => (
           <Card key={n.id} onPress={() => {
+              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
               setOpen(open === n.id ? null : n.id);
               if (!n.wasRead) markNoticeRead(n.id);
-            }} style={{ paddingVertical: 14, paddingHorizontal: 16 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            }} style={{ paddingVertical: 12, paddingHorizontal: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Avatar name={n.author || n.subject} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt numberOfLines={open === n.id ? undefined : 1} style={{ fontSize: 16, fontWeight: n.wasRead ? '600' : '800' }}>{n.subject}</Txt>
+                <Txt numberOfLines={1} style={{ fontSize: 13, color: th.ink2 }}>{[n.author, when(n.startDate)].filter(Boolean).join(' · ')}</Txt>
+              </View>
               {n.wasRead ? null : <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: th.accent }} />}
-              <Txt style={[s.title, { flex: 1 }]}>{n.subject}</Txt>
+              <View style={{ transform: [{ rotate: open === n.id ? '90deg' : '0deg' }] }}>
+                <Chevron />
+              </View>
             </View>
-            <Txt style={{ fontSize: 13, color: th.ink2, marginTop: 2, marginBottom: 7 }}>{[n.author, when(n.startDate)].filter(Boolean).join(' · ')}</Txt>
-            <Txt numberOfLines={open === n.id ? undefined : 2} style={{ fontSize: 15, lineHeight: 21, fontWeight: '400' }}>{n.content}</Txt>
+            {open === n.id ? <Txt style={{ fontSize: 15, lineHeight: 21, fontWeight: '400', marginTop: 12 }}>{n.content}</Txt> : null}
           </Card>
         ))}
       </View>

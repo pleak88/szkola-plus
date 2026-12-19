@@ -269,26 +269,13 @@ async function bootstrapMessages(): Promise<void> {
   messagesReady = true;
 }
 
-// "Brak dostępu" is also what the page says when the Synergia web session is
-// gone, and iOS drops that session's cookies whenever the app is closed (the
-// data API keeps working on its own cookie). So a refusal is settled by one
-// fresh login, as the library does for downloads; at most one such login in ten minutes.
-let messagesLoginAt = 0;
+// One bootstrap at a time, shared by the requests that wait for it. No
+// login from here: a second login on a live session made Librus refuse
+// the messages for good (seen on the phone, 2026-12-18).
 let preparing: Promise<void> | null = null;
 
 function prepareMessages(): Promise<void> {
-  if (preparing) return preparing;
-  preparing = (async () => {
-    try {
-      await bootstrapMessages();
-    } catch (err) {
-      const denied = err instanceof LibrusError && err.kind === 'nomessages';
-      if (!denied || !credentials || Date.now() - messagesLoginAt < 10 * 60 * 1000) throw err;
-      messagesLoginAt = Date.now();
-      await login(credentials.username, credentials.password);
-      await bootstrapMessages();
-    }
-  })().finally(() => {
+  preparing ??= bootstrapMessages().finally(() => {
     preparing = null;
   });
   return preparing;

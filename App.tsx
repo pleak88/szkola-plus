@@ -53,6 +53,7 @@ function Root() {
   else if (top?.name === 'message') screen = <MessageView key={top.item.id} route={top} />;
   else if (top?.name === 'plan') screen = <Plan />;
   else if (top?.name === 'tasks') screen = <TasksScreen />;
+  else if (top?.name === 'tests') screen = <TasksScreen tests />;
   else if (top?.name === 'changes') screen = <ChangesScreen />;
   else if (top?.name === 'attendance') screen = <AttendanceScreen />;
   else if (top?.name === 'notices') screen = <NoticesScreen />;

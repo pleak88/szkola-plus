@@ -138,7 +138,7 @@ export function Home() {
           right={tasks.length ? <Pill cat="h">{tasks.length}</Pill> : null}
         />
         <Row
-          cat="t" icon="pencil-outline" title={t.tests} onPress={() => push({ name: 'tasks' })}
+          cat="t" icon="pencil-outline" title={t.tests} onPress={() => push({ name: 'tests' })}
           sub={tests.length ? `${tests[0].subject || tests[0].category} · ${when(tests[0].date)}` : t.noTests}
           right={tests.length ? <Pill cat="t">{tests.length}</Pill> : null}
         />

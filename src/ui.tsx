@@ -1,8 +1,9 @@
 // Shared building blocks of the screens: text, cards, rows, the tab bar.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from './i18n';
@@ -17,30 +18,54 @@ export function Txt({ style, ...rest }: TextProps) {
   return <Text {...rest} style={[{ color: th.ink, fontFamily: FONT, fontSize: 15, fontWeight: '500' }, style]} />;
 }
 
+// The system's own background (light or dark) with the app's colour at the
+// top, fading out towards the middle of the screen.
 export function Background({ children }: { children: React.ReactNode }) {
   const th = useTheme();
   return (
-    <LinearGradient colors={th.bg} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: th.base }}>
+      <LinearGradient pointerEvents="none" colors={th.bg} locations={[0, 0.45, 1]} style={[StyleSheet.absoluteFill, { bottom: '38%' }]} />
       {children}
-    </LinearGradient>
+    </View>
   );
+}
+
+// iOS 26 liquid glass behind a card, the bar or a control; on older systems
+// (and in the browser) the plain translucent fill.
+const GLASS = isLiquidGlassAvailable();
+
+function Glass({ radius, tint }: { radius: number; tint?: string }) {
+  const th = useTheme();
+  if (!GLASS) return null;
+  return <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme={th.dark ? 'dark' : 'light'} tintColor={tint} style={[StyleSheet.absoluteFill, { borderRadius: radius }]} />;
 }
 
 export function Card({ style, children, onPress }: { style?: StyleProp<ViewStyle>; children: React.ReactNode; onPress?: () => void }) {
   const th = useTheme();
-  const base: ViewStyle = {
-    backgroundColor: th.card,
-    borderColor: th.edge,
-    borderWidth: 1,
-    borderRadius: 26,
-    shadowColor: th.shadow,
-    shadowOpacity: th.dark ? 0.35 : 0.1,
-    shadowRadius: 13,
-    shadowOffset: { width: 0, height: 10 },
-  };
-  if (!onPress) return <View style={[base, style]}>{children}</View>;
+  const base: ViewStyle = GLASS
+    ? { borderRadius: 26 }
+    : {
+        backgroundColor: th.card,
+        borderColor: th.edge,
+        borderWidth: 1,
+        borderRadius: 26,
+        shadowColor: th.shadow,
+        shadowOpacity: th.dark ? 0.35 : 0.1,
+        shadowRadius: 13,
+        shadowOffset: { width: 0, height: 10 },
+      };
+  const radius = Number(StyleSheet.flatten([base, style])?.borderRadius ?? 26);
+  if (!onPress) {
+    return (
+      <View style={[base, style]}>
+        <Glass radius={radius} />
+        {children}
+      </View>
+    );
+  }
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [base, style, pressed && { opacity: 0.7 }]}>
+    <Pressable onPress={() => tapped() && onPress()} style={({ pressed }) => [base, style, pressed && { opacity: 0.7 }]}>
+      <Glass radius={radius} />
       {children}
     </Pressable>
   );
@@ -101,7 +126,8 @@ export function Chevron() {
 export function Seg({ options, value, onChange }: { options: string[]; value: number; onChange: (index: number) => void }) {
   const th = useTheme();
   return (
-    <View style={{ marginHorizontal: 16, marginTop: 14, height: 40, padding: 4, borderRadius: 20, backgroundColor: th.track, flexDirection: 'row' }}>
+    <View style={{ marginHorizontal: 16, marginTop: 14, height: 40, padding: 4, borderRadius: 20, backgroundColor: GLASS ? 'transparent' : th.track, flexDirection: 'row' }}>
+      <Glass radius={20} />
       {options.map((label, index) => (
         <Pressable
           key={label}
@@ -201,11 +227,19 @@ export function Center({ cat, icon, title, text, children }: { cat: Cat; icon: I
 // How far the content is pulled down before letting go refreshes.
 const PULL = 72;
 
+// A sideways swipe must not count as a tap on the row under the finger.
+let swipedAt = 0;
+export function tapped(): boolean {
+  return Date.now() - swipedAt > 350;
+}
+
 type Swipe = { value: number; count: number; onChange: (value: number) => void };
 
 // `swipe`: a horizontal swipe anywhere on the screen moves the segmented
 // control one step. The left edge is left to the back gesture.
-export function Body({ children, top = true, refreshable = true, swipe }: { children: React.ReactNode; top?: boolean; refreshable?: boolean; swipe?: Swipe }) {
+// `head`: what stays in place (title, segmented control) while the rest
+// slides sideways on a swipe.
+export function Body({ children, head, top = true, refreshable = true, swipe }: { children: React.ReactNode; head?: React.ReactNode; top?: boolean; refreshable?: boolean; swipe?: Swipe }) {
   const th = useTheme();
   const insets = useSafeAreaInsets();
   const { refresh } = useApp();
@@ -218,15 +252,40 @@ export function Body({ children, top = true, refreshable = true, swipe }: { chil
   const grow = scrollY.interpolate({ inputRange: [-PULL, -24], outputRange: [1, 0], extrapolate: 'clamp' });
   const swipeRef = useRef(swipe);
   swipeRef.current = swipe;
+  // The content follows the finger and the next page slides in from the
+  // side it lies on, as pages do on the home screen. A tap on the segmented
+  // control slides the same way.
+  const { width } = useWindowDimensions();
+  const slide = useRef(new Animated.Value(0)).current;
+  const shown = useRef(swipe?.value);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = swipe?.value;
+    if (before === undefined || swipe === undefined || swipe.value === before) return;
+    slide.setValue((swipe.value > before ? 1 : -1) * width);
+    Animated.timing(slide, { toValue: 0, duration: 280, easing: Easing.bezier(0.16, 1, 0.3, 1), useNativeDriver: true }).start();
+  }, [swipe?.value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const widthRef = useRef(width);
+  widthRef.current = width;
+  const back = () => Animated.spring(slide, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (e, g) => swipeRef.current !== undefined && e.nativeEvent.pageX - g.dx > 28 && Math.abs(g.dx) > 24 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
+      onMoveShouldSetPanResponderCapture: (e, g) => swipeRef.current !== undefined && e.nativeEvent.pageX - g.dx > 28 && Math.abs(g.dx) > 16 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
+      onPanResponderMove: (_e, g) => {
+        const sw = swipeRef.current;
+        if (!sw) return;
+        swipedAt = Date.now();
+        const next = sw.value + (g.dx < 0 ? 1 : -1);
+        // Past the first or the last page the content resists.
+        slide.setValue(next >= 0 && next < sw.count ? g.dx : g.dx / 4);
+      },
       onPanResponderRelease: (_e, g) => {
         const sw = swipeRef.current;
-        if (!sw || Math.abs(g.dx) < 50) return;
-        const next = sw.value + (g.dx < 0 ? 1 : -1);
-        if (next >= 0 && next < sw.count) sw.onChange(next);
+        const next = sw ? sw.value + (g.dx < 0 ? 1 : -1) : -1;
+        if (!sw || next < 0 || next >= sw.count || (Math.abs(g.dx) < 70 && Math.abs(g.vx) < 0.5)) return back();
+        Animated.timing(slide, { toValue: (g.dx < 0 ? -1 : 1) * widthRef.current, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => sw.onChange(next));
       },
+      onPanResponderTerminate: back,
     }),
   ).current;
   return (
@@ -251,7 +310,8 @@ export function Body({ children, top = true, refreshable = true, swipe }: { chil
       showsVerticalScrollIndicator={false}
     >
       {pulled ? <View style={{ height: 58 }} /> : null}
-      {children}
+      {head}
+      <Animated.View style={{ transform: [{ translateX: slide }] }}>{children}</Animated.View>
     </Animated.ScrollView>
     {pulling || pulled ? (
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: (top ? insets.top : 0) + (pulled ? 6 : 0), alignItems: 'center', opacity: pulled ? 1 : grow, transform: [{ scale: pulled ? 1 : grow }] }}>
@@ -280,12 +340,27 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
       onPanResponderTerminate: () => drag.setValue(0),
     }),
   ).current;
+  // The handle claims the touch from the first moment, so nothing under it
+  // (the list, the modal itself) can take the drag away.
+  const grip = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_e, g) => drag.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy > 60 || g.vy > 0.4) close.current();
+        else Animated.spring(drag, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+      },
+      onPanResponderTerminate: () => drag.setValue(0),
+    }),
+  ).current;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onShow={() => drag.setValue(0)}>
       <Pressable style={{ flex: 1, backgroundColor: th.dim }} onPress={onClose} />
       <Animated.View {...pan.panHandlers} style={{ backgroundColor: th.solid, borderTopLeftRadius: 34, borderTopRightRadius: 34, paddingBottom: insets.bottom + 16, maxHeight: '82%', marginTop: -34, transform: [{ translateY: drag }] }}>
-        <View style={{ paddingTop: 12, paddingBottom: 18 }}>
-          <View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: th.track, alignSelf: 'center' }} />
+        <View {...grip.panHandlers} style={{ paddingTop: 12, paddingBottom: 22 }}>
+          <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: th.ink3, opacity: 0.5, alignSelf: 'center' }} />
         </View>
         {children}
       </Animated.View>
@@ -309,9 +384,10 @@ export function TabBar() {
     <View
       style={{
         position: 'absolute', left: 14, right: 14, bottom: Math.max(insets.bottom, 12) + 4, height: 66, padding: 6, flexDirection: 'row', borderRadius: 33,
-        backgroundColor: th.bar, borderWidth: 1, borderColor: th.edge, shadowColor: th.shadow, shadowOpacity: 0.2, shadowRadius: 17, shadowOffset: { width: 0, height: 14 },
+        backgroundColor: GLASS ? 'transparent' : th.bar, borderWidth: GLASS ? 0 : 1, borderColor: th.edge, shadowColor: th.shadow, shadowOpacity: GLASS ? 0 : 0.2, shadowRadius: 17, shadowOffset: { width: 0, height: 14 },
       }}
     >
+      <Glass radius={33} />
       {TABS.map((item, index) => {
         const on = index === tab;
         return (

@@ -83,6 +83,7 @@ export const backend = {
   setCredentials: (_value: { username: string; password: string } | null) => {},
   loadSnapshot: async () => snapshot(),
   loadMessages: async () => snapshot().messages,
+  messagesIssue: (): Snapshot['messages'] => ({ available: false, unread: 0, inbox: [] }),
   listMessages: async (mailbox: string) => (await new Promise((resolve) => setTimeout(resolve, mailbox === 'inbox' ? 0 : 2500)), mailbox === 'inbox' ? inbox : mailbox === 'outbox' ? [{ ...inbox[2], id: '8', receiver: 'Marta Kowalczyk', topic: 'Re: Lektura na styczeń', read: true }] : []),
   openMessage: async (mailbox: string, id: string): Promise<FullMessage | null> => ({ ...full, id, canWithdraw: mailbox === 'outbox' }),
   loadRecipientGroups: async () => [{ id: 'tutors', name: 'Wychowawca' }, { id: 'teachers', name: 'Nauczyciele' }],

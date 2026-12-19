@@ -17,6 +17,7 @@ const REFRESH_AFTER_MS = 5 * 60 * 1000;
 export type Route =
   | { name: 'plan' }
   | { name: 'tasks' }
+  | { name: 'tests' }
   | { name: 'changes' }
   | { name: 'attendance' }
   | { name: 'notices' }
@@ -41,6 +42,8 @@ interface AppValue {
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   refreshMessages: () => Promise<void>;
+  messagesStopped: boolean;
+  retryMessages: () => void;
   markGradesSeen: () => void;
   markMessageRead: (id: string) => void;
   markNoticeRead: (id: string) => void;
@@ -83,6 +86,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const fresh = await backend.loadSnapshot();
       setSnapshot(fresh);
+      setMessageTries(0);
       setProblem(null);
       setBadge(fresh.messages.unread);
       // The very first load: everything already there counts as seen.
@@ -150,22 +154,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const messages = await backend.loadMessages();
       setSnapshot((s) => (s ? { ...s, messages } : s));
       setBadge(messages.unread);
-    } catch {
-      // Not this time: asked again below.
+    } catch (err) {
+      setSnapshot((s) => (s ? { ...s, messages: backend.messagesIssue(err) } : s));
     }
   }, []);
 
-  // Messages that did not load with the rest (a refusal, a cut connection)
-  // are asked again by themselves while the app is open, on any screen, with
-  // pauses growing from 5 s to a minute.
+  // Messages that did not load with the rest are asked again by themselves,
+  // on any screen: after 5, 10, 20, 40 and 60 s, then no more until the user
+  // asks. Never after "come back later" (HTTP 429/5xx) or a captcha: more
+  // requests are exactly what Librus is refusing there.
   const [messageTries, setMessageTries] = useState(0);
+  const issue = snapshot?.messages.issue?.kind;
   const waiting = phase === 'ready' && snapshot !== null && !snapshot.messages.available;
+  const messagesStopped = waiting && (messageTries >= 5 || issue === 'maintenance' || issue === 'captcha');
   useEffect(() => {
-    if (!waiting) return setMessageTries(0);
-    if (loading) return;
+    if (!waiting || messagesStopped || loading) return;
     const timer = setTimeout(() => void refreshMessages().finally(() => setMessageTries((n) => n + 1)), Math.min(60000, 5000 * 2 ** messageTries));
     return () => clearTimeout(timer);
-  }, [waiting, loading, messageTries, refreshMessages]);
+  }, [waiting, messagesStopped, loading, messageTries, refreshMessages]);
+  const retryMessages = useCallback(() => {
+    setMessageTries(0);
+    setSnapshot((s) => (s ? { ...s, messages: { available: false, unread: 0, inbox: [] } } : s));
+    void refreshMessages();
+  }, [refreshMessages]);
 
   const value = useMemo<AppValue>(
     () => ({
@@ -210,6 +221,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setPhase('login');
       },
       refreshMessages,
+      messagesStopped,
+      retryMessages,
       markGradesSeen: () => {
         const all = new Set((snapshotRef.current?.grades ?? []).map((g) => g.id));
         setSeenGrades(all);
@@ -239,7 +252,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       push: (route) => setStack((s) => [...s, route]),
       pop: () => setStack((s) => s.slice(0, -1)),
     }),
-    [phase, username, snapshot, loading, problem, problemDetail, seenGrades, notifications, tab, stack, refresh, refreshMessages],
+    [phase, username, snapshot, loading, problem, problemDetail, seenGrades, notifications, tab, stack, refresh, refreshMessages, messagesStopped, retryMessages],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

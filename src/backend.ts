@@ -13,6 +13,7 @@ const real = {
   setCredentials,
   loadSnapshot: api.loadSnapshot,
   loadMessages: api.loadMessages,
+  messagesIssue: api.messagesIssue,
   listMessages: api.listMessages,
   openMessage: api.openMessage,
   loadRecipientGroups: api.loadRecipientGroups,

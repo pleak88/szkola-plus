@@ -4,6 +4,8 @@ type Pair = { fg: string; bg: string };
 
 export interface Theme {
   dark: boolean;
+  // The system background and the tint laid over its top.
+  base: string;
   bg: [string, string, string];
   card: string;
   solid: string;
@@ -28,7 +30,8 @@ export type Cat = keyof Theme['cat'];
 
 const light: Theme = {
   dark: false,
-  bg: ['#e9edfb', '#f5ecf6', '#e6f3f1'],
+  base: '#f2f2f7',
+  bg: ['rgba(74,88,216,0.34)', 'rgba(124,92,222,0.14)', 'rgba(124,92,222,0)'],
   card: 'rgba(255,255,255,0.88)',
   solid: '#ffffff',
   edge: 'rgba(255,255,255,0.95)',
@@ -57,7 +60,8 @@ const light: Theme = {
 
 const dark: Theme = {
   dark: true,
-  bg: ['#0c0d1a', '#15122a', '#0b1719'],
+  base: '#000000',
+  bg: ['rgba(84,96,232,0.5)', 'rgba(108,73,207,0.2)', 'rgba(108,73,207,0)'],
   card: 'rgba(255,255,255,0.065)',
   solid: '#1b1b2e',
   edge: 'rgba(255,255,255,0.09)',

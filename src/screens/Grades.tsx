@@ -8,14 +8,14 @@ import { iso } from '../librus/api';
 import { average, isBadGrade, summaryGrade, type Grade } from '../librus/parse';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
-import { Body, Card, Center, Chevron, Head, Seg, Sheet, StudentChip, Txt } from '../ui';
+import { Body, Card, Center, Chevron, Head, Seg, Sheet, StudentChip, Txt, tapped } from '../ui';
 
 function Chip({ grade, fresh, big }: { grade: Grade; fresh: boolean; big?: boolean }) {
   const th = useTheme();
   const size = big ? 46 : 30;
   const box = { width: size, height: size, borderRadius: size / 3, alignItems: 'center' as const, justifyContent: 'center' as const };
   const bad = isBadGrade(grade.value);
-  const label = <Txt style={{ fontSize: big ? 21 : 15, fontWeight: '800', letterSpacing: -0.5, color: bad ? th.cat.t.fg : fresh || big ? th.amberInk : th.ink }}>{grade.value}</Txt>;
+  const label = <Txt style={{ fontSize: big ? 21 : 18, fontWeight: '800', letterSpacing: -0.5, color: bad ? th.cat.t.fg : fresh || big ? th.amberInk : th.ink }}>{grade.value}</Txt>;
   if (bad) return <View style={[box, { backgroundColor: th.cat.t.bg }, fresh && !big && { borderWidth: 2, borderColor: th.accent }]}>{label}</View>;
   if (!fresh && !big) return <View style={[box, { backgroundColor: th.track }]}>{label}</View>;
   return (
@@ -50,9 +50,15 @@ export function Grades() {
   const opened = subjects.find((x) => x.name === open);
 
   return (
-    <Body swipe={{ value: semester, count: 2, onChange: setSemester }}>
-      <Head title={t.tabGrades} right={<StudentChip />} />
-      <Seg options={[`${t.semester} 1`, `${t.semester} 2`]} value={semester} onChange={setSemester} />
+    <Body
+      swipe={{ value: semester, count: 2, onChange: setSemester }}
+      head={
+        <>
+        <Head title={t.tabGrades} right={<StudentChip />} />
+        <Seg options={[`${t.semester} 1`, `${t.semester} 2`]} value={semester} onChange={setSemester} />
+        </>
+      }
+    >
       {!snapshot ? (
         <Txt style={{ margin: 20, color: th.ink2 }}>{t.loading}</Txt>
       ) : subjects.length === 0 ? (
@@ -66,7 +72,7 @@ export function Grades() {
             return (
               <Pressable
                 key={subject.name}
-                onPress={() => setOpen(subject.name)}
+                onPress={() => tapped() && setOpen(subject.name)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 45, borderTopWidth: index ? 1 : 0, borderTopColor: th.line }}
               >
                 <Txt numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: '700' }}>{subject.name}</Txt>
@@ -77,7 +83,7 @@ export function Grades() {
                   // The proposed grade in an outline, the issued one filled.
                   <View style={{ width: 40, alignItems: 'flex-end' }}>
                     <View style={{ minWidth: 30, height: 30, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: tone, backgroundColor: summary.kind === 'issued' ? tone : 'transparent' }}>
-                      <Txt style={{ fontSize: 15, fontWeight: '800', color: summary.kind === 'issued' ? th.solid : tone }}>{summary.value}</Txt>
+                      <Txt style={{ fontSize: 18, fontWeight: '800', color: summary.kind === 'issued' ? th.solid : tone }}>{summary.value}</Txt>
                     </View>
                   </View>
                 ) : (

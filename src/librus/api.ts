@@ -16,7 +16,8 @@ export interface Snapshot {
   assignments: Assignment[];
   notices: Notice[];
   attendances: Attendance[];
-  messages: { available: boolean; unread: number; inbox: MessageItem[] };
+  // `issue`: why the messages did not load (kind and our own short text).
+  messages: { available: boolean; unread: number; inbox: MessageItem[]; issue?: { kind: string; text: string } };
 }
 
 export function iso(d: Date): string {
@@ -48,6 +49,11 @@ export async function loadMessages(): Promise<Snapshot['messages']> {
   return { available: true, unread: p.parseUnreadCount(unread), inbox: list };
 }
 
+export function messagesIssue(err: unknown): Snapshot['messages'] {
+  const kind = err instanceof LibrusError ? err.kind : 'unexpected';
+  return { available: false, unread: 0, inbox: [], issue: { kind, text: String(err instanceof Error ? err.message : err).slice(0, 120) } };
+}
+
 export async function loadSnapshot(): Promise<Snapshot> {
   const week = monday(new Date());
   const nextWeek = new Date(week);
@@ -57,6 +63,9 @@ export async function loadSnapshot(): Promise<Snapshot> {
 
   // `Me` first and alone: it renews a dead session once, before the burst.
   const me = await getData('Me');
+  // Next and alone, as the library does after a login. A failure never
+  // fails the rest: it is kept as the reason and asked again later.
+  const messages = await loadMessages().catch(messagesIssue);
   const [cls, subjectsRaw, usersRaw, roomsRaw, catsRaw, commentsRaw, gradesRaw, tt1, tt2, eventsRaw, eventCatsRaw, assignmentsRaw, noticesRaw, attRaw, attTypes, lessons, tt0] =
     await Promise.all([
       optional('Classes'),
@@ -77,10 +86,6 @@ export async function loadSnapshot(): Promise<Snapshot> {
       optional('Lessons'),
       optional('Timetables', { weekStart: iso(lastWeek) }),
     ]);
-  // After the burst, not inside it: setting the messages up may log in
-  // again, which replaces the cookies. Their failure never fails the rest;
-  // the messages screen asks again by itself.
-  const messages = await loadMessages().catch(() => ({ available: false, unread: 0, inbox: [] }));
 
   // Schools often type subject names in lower case; shown with a capital.
   const subjects = p.idNameMap(subjectsRaw, 'Subjects');

@@ -19,7 +19,7 @@ import { BackBar, Body, Btn, Card, Center, Head, Seg, StudentChip, Tile, Txt, s 
 const BOXES: Mailbox[] = ['inbox', 'outbox', 'archive/inbox'];
 const CATS: Cat[] = ['m', 'g', 'p', 'o', 'h', 't'];
 
-function Avatar({ name }: { name: string }) {
+export function Avatar({ name }: { name: string }) {
   const th = useTheme();
   const cat = CATS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % CATS.length];
   return (
@@ -36,7 +36,7 @@ function pause(tries: number): number {
 export function Messages() {
   const th = useTheme();
   const insets = useSafeAreaInsets();
-  const { snapshot, push } = useApp();
+  const { snapshot, push, messagesStopped, retryMessages } = useApp();
   // Not loaded yet: the store keeps asking, this screen only waits.
   const pending = snapshot !== null && !snapshot.messages.available;
   const [box, setBox] = useState(0);
@@ -61,11 +61,23 @@ export function Messages() {
     return () => clearTimeout(timer);
   }, [box, other, load]);
 
+  if (snapshot && pending && messagesStopped) {
+    return (
+      <Body>
+        <Head title={t.messages} right={<StudentChip />} />
+        <Center cat="t" icon="cloud-offline-outline" title={t.messagesFailed} text={`${t.messagesFailedText}\n${snapshot.messages.issue?.text ?? ''}`}>
+          <Btn ghost label={t.retry} onPress={retryMessages} />
+        </Center>
+      </Body>
+    );
+  }
+
   if (!snapshot || pending) {
     return (
       <Body refreshable={false}>
         <Head title={t.messages} right={<StudentChip />} />
         <KidsLoader title={t.loadingMessages} text={t.loadingWait} />
+        <Txt style={{ marginTop: 10, fontSize: 11, color: th.ink3, textAlign: 'center' }}>{snapshot?.messages.issue?.text ?? ''}</Txt>
       </Body>
     );
   }
@@ -75,9 +87,15 @@ export function Messages() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Body swipe={{ value: box, count: 3, onChange: setBox }}>
-        <Head title={t.messages} right={<StudentChip />} />
-        <Seg options={[unread ? `${t.inbox} · ${unread}` : t.inbox, t.outbox, t.archive]} value={box} onChange={setBox} />
+      <Body
+        swipe={{ value: box, count: 3, onChange: setBox }}
+        head={
+          <>
+          <Head title={t.messages} right={<StudentChip />} />
+          <Seg options={[unread ? `${t.inbox} · ${unread}` : t.inbox, t.outbox, t.archive]} value={box} onChange={setBox} />
+          </>
+        }
+      >
         {list === null ? (
           <KidsLoader title={t.loadingMessages} text={t.loadingWait} />
         ) : list.length === 0 ? (
