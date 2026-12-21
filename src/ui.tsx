@@ -372,6 +372,28 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   );
 }
 
+// A plain envelope: a wide rounded body and a flap whose two edges run from
+// the top corners to a point just above the middle.
+export function Envelope({ size, color }: { size: number; color: string }) {
+  const line = Math.max(1.5, size / 12);
+  const w = size - 2 * line;
+  const h = size * 0.7 - 2 * line;
+  const drop = h * 0.6;
+  const edge = Math.hypot(w / 2, drop) + line;
+  const angle = (Math.atan2(drop, w / 2) * 180) / Math.PI;
+  const flap = (side: 1 | -1) => (
+    <View style={{ position: 'absolute', left: w / 2 - side * (w / 4) - edge / 2, top: drop / 2 - line / 2, width: edge, height: line, borderRadius: line / 2, backgroundColor: color, transform: [{ rotate: `${side * angle}deg` }] }} />
+  );
+  return (
+    <View style={{ width: size, height: size, justifyContent: 'center' }}>
+      <View style={{ height: size * 0.7, borderRadius: size * 0.13, borderWidth: line, borderColor: color, overflow: 'hidden' }}>
+        {flap(1)}
+        {flap(-1)}
+      </View>
+    </View>
+  );
+}
+
 const TABS: { icon: IconName; label: string }[] = [
   { icon: 'home-outline', label: t.tabHome },
   { icon: 'star-outline', label: t.tabGrades },
@@ -396,11 +418,7 @@ export function TabBar() {
         const on = index === tab;
         return (
           <Pressable key={item.label} onPress={() => setTab(index)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 27, backgroundColor: on ? th.accentSoft : 'transparent' }}>
-            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={item.icon} size={index === 1 ? 26 : 23} color={on ? th.accent : th.ink2} style={index === 1 ? { marginVertical: -1.5 } : undefined} />
-              {/* The star of the grades carries a five. */}
-              {index === 1 ? <Txt style={{ position: 'absolute', top: 6.5, fontSize: 9, lineHeight: 11, fontWeight: '800', color: on ? th.accent : th.ink2 }}>5</Txt> : null}
-            </View>
+            {index === 2 ? <Envelope size={23} color={on ? th.accent : th.ink2} /> : <Ionicons name={item.icon} size={23} color={on ? th.accent : th.ink2} />}
             <Txt style={{ fontSize: 11, fontWeight: '600', color: on ? th.accent : th.ink2 }}>{item.label}</Txt>
             {index === 2 && unread > 0 ? (
               <View style={{ position: 'absolute', top: 5, left: '50%', marginLeft: 6, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: th.cat.t.fg, alignItems: 'center', justifyContent: 'center' }}>

@@ -14,18 +14,19 @@ import { MESSAGE_MAX_TEXT, MESSAGE_MAX_TOPIC, replyTopic, type FullMessage, type
 import { KidsLoader } from '../Mascot';
 import { useApp, type Route } from '../store';
 import { FONT, useTheme, type Cat } from '../theme';
-import { BackBar, Body, Btn, Card, Center, Seg, Tile, Txt, s } from '../ui';
+import { BackBar, Body, Btn, Card, Center, Envelope, Seg, Tile, Txt, s } from '../ui';
 
 const BOXES: Mailbox[] = ['inbox', 'outbox', 'archive/inbox'];
 const CATS: Cat[] = ['m', 'g', 'p', 'o', 'h', 't'];
 
-// `bell`: a notice, which has no person behind it worth two letters.
+// A message is an envelope, a notice (`bell`) a bell; the colour still
+// tells the senders apart.
 export function Avatar({ name, bell }: { name: string; bell?: boolean }) {
   const th = useTheme();
   const cat = CATS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % CATS.length];
   return (
     <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: th.cat[cat].bg, alignItems: 'center', justifyContent: 'center' }}>
-      {bell ? <Ionicons name="notifications-outline" size={22} color={th.cat[cat].fg} /> : <Txt style={{ color: th.cat[cat].fg, fontWeight: '800' }}>{initials(name)}</Txt>}
+      {bell ? <Ionicons name="notifications-outline" size={22} color={th.cat[cat].fg} /> : <Envelope size={22} color={th.cat[cat].fg} />}
     </View>
   );
 }

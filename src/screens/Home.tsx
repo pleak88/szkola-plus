@@ -93,7 +93,7 @@ export function Home() {
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16 }}>
         {chip('megaphone-outline', unread, t.notices, () => push({ name: 'notices' }))}
-        {chip('person-remove-outline', missed, t.attendance, () => push({ name: 'attendance' }))}
+        {chip('clipboard-outline', missed, t.attendance, () => push({ name: 'attendance' }))}
         {chip('checkbox-outline', todo, t.homework, () => push({ name: 'tasks' }))}
         <Card onPress={kids.length > 1 ? () => setChoosing(true) : undefined} style={{ marginLeft: 'auto', flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingLeft: 5, paddingRight: 12, borderRadius: 20 }}>
           <KidPhoto kid={kids.find((k) => k.username === username)} name={snapshot.student.firstName} size={30} />
@@ -137,9 +137,7 @@ export function Home() {
             );
           })
         )}
-        <Pressable onPress={() => setWeek(!week)} accessibilityLabel={t.week} accessibilityState={{ selected: week }} style={{ width: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: week ? th.accent : th.track }}>
-          <Ionicons name="calendar-outline" size={21} color={week ? '#fff' : th.ink} />
-        </Pressable>
+        <WeekToggle on={week} onPress={() => setWeek(!week)} />
       </View>
     </>
   );
@@ -199,12 +197,42 @@ function SubjectIcon({ subject, size, color }: { subject: string; size: number; 
   );
 }
 
+// The glass switch between the day and the week: the calendar turns into a
+// list while the week is open, since the next tap goes back to the lessons.
+function WeekToggle({ on, onPress }: { on: boolean; onPress: () => void }) {
+  const th = useTheme();
+  const turn = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(turn, { toValue: on ? 1 : 0, duration: 280, easing: Easing.bezier(0.16, 1, 0.3, 1), useNativeDriver: true }).start();
+  }, [on, turn]);
+  const face = (icon: IconName, from: number) => (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        opacity: turn.interpolate({ inputRange: [0, 1], outputRange: [1 - from, from] }),
+        transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: from ? ['-90deg', '0deg'] : ['0deg', '90deg'] }) }, { scale: turn.interpolate({ inputRange: [0, 1], outputRange: from ? [0.5, 1] : [1, 0.5] }) }],
+      }}
+    >
+      <Ionicons name={icon} size={21} color={on ? th.accent : th.ink} />
+    </Animated.View>
+  );
+  return (
+    <Card onPress={onPress} style={{ width: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
+      {on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 18, backgroundColor: th.accentSoft }]} /> : null}
+      <View accessibilityRole="button" accessibilityLabel={on ? t.day : t.week} style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+        {face('calendar-outline', 0)}
+        {face('list-outline', 1)}
+      </View>
+    </Card>
+  );
+}
+
 function Mark({ cat, icon, children }: { cat: Cat; icon?: IconName; children: string }) {
   const th = useTheme();
   return (
-    <View style={{ height: 22, maxWidth: 104, paddingHorizontal: 8, borderRadius: 11, backgroundColor: th.cat[cat].bg, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+    <View style={{ height: 17, paddingHorizontal: 8, borderRadius: 9, backgroundColor: th.cat[cat].bg, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
       {icon ? <Ionicons name={icon} size={11} color={th.cat[cat].fg} /> : null}
-      <Txt numberOfLines={1} style={{ flexShrink: 1, fontSize: 11, fontWeight: '800', color: th.cat[cat].fg }}>{children}</Txt>
+      <Txt style={{ fontSize: 11, lineHeight: 14, fontWeight: '800', color: th.cat[cat].fg }}>{children}</Txt>
     </View>
   );
 }
@@ -246,7 +274,7 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
   const lk = look(lesson.subject);
   const tone = th.cat[lk.cat];
   const swapped = Boolean(lesson.was) && lesson.was !== lesson.subject;
-  const name = { fontSize: 16, lineHeight: 20, fontWeight: '800' as const, letterSpacing: 0.2 };
+  const name = { fontSize: 16, lineHeight: 20, fontWeight: '600' as const, letterSpacing: 0.2 };
   const inner = (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, opacity: dim ? 0.5 : 1 }}>
       <SubjectIcon subject={lesson.subject} size={28} color={lesson.canceled ? th.ink3 : tone.fg} />
@@ -286,7 +314,7 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
           {inner}
         </Card>
       )}
-      {mark ? <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: 14, borderRadius: 11, backgroundColor: th.solid }}>{mark}</View> : null}
+      {mark ? <View pointerEvents="none" style={{ position: 'absolute', top: -7, right: 14, borderRadius: 9, backgroundColor: th.solid }}>{mark}</View> : null}
     </View>
   );
 }
