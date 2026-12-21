@@ -69,7 +69,9 @@ const LOOKS: [RegExp, Look][] = [
   [/technik/i, { icon: 'construct-outline', cat: 'g' }],
   [/fizyk/i, { icon: 'magnet-outline', cat: 'm' }],
   [/chemi/i, { icon: 'flask-outline', cat: 'p' }],
-  [/religi|etyk/i, { icon: 'heart-outline', cat: 't' }],
+  // Not in the icon font: `cross` is drawn by the screen itself.
+  [/religi/i, { icon: 'cross', cat: 't' }],
+  [/etyk/i, { icon: 'heart-outline', cat: 't' }],
   [/wychowawcz/i, { icon: 'people-outline', cat: 'h' }],
 ];
 

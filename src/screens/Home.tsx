@@ -189,6 +189,16 @@ function SubjectIcon({ subject, size, color }: { subject: string; size: number; 
   const th = useTheme();
   const lk = look(subject);
   const ink = color ?? th.cat[lk.cat].fg;
+  if (lk.icon === 'cross') {
+    const line = Math.max(1.5, size / 9);
+    const bar = { position: 'absolute' as const, borderRadius: line / 2, backgroundColor: ink };
+    return (
+      <View style={{ width: size, height: size }}>
+        <View style={[bar, { left: (size - line) / 2, top: size * 0.08, width: line, height: size * 0.84 }]} />
+        <View style={[bar, { left: size * 0.22, top: size * 0.32, width: size * 0.56, height: line }]} />
+      </View>
+    );
+  }
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Ionicons name={lk.icon as IconName} size={size} color={ink} style={{ position: 'absolute' }} />
@@ -384,7 +394,7 @@ function WeekTable({ days, timetable, events, today, room, onDay }: { days: stri
                       l.canceled ? { backgroundColor: 'transparent', borderWidth: 1, borderStyle: 'dashed', borderColor: th.ink3 } : test ? { backgroundColor: th.cat.t.bg, borderWidth: 1.5, borderColor: th.cat.t.fg } : l.substitution ? { borderWidth: 1.5, borderColor: th.cat.m.fg } : null,
                     ]}
                   >
-                    {cellH >= 32 ? <Ionicons name={look(l.subject).icon as IconName} size={11} color={l.canceled ? th.ink3 : tone.fg} /> : null}
+                    {cellH >= 32 ? <SubjectIcon subject={l.subject} size={11} color={l.canceled ? th.ink3 : tone.fg} /> : null}
                     <Txt numberOfLines={1} style={{ fontSize: 10, lineHeight: 12, fontWeight: '700', color: l.canceled ? th.ink3 : th.ink, textDecorationLine: l.canceled ? 'line-through' : 'none' }}>{abbr(l.subject)}</Txt>
                   </Pressable>
                 );
