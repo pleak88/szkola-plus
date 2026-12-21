@@ -62,6 +62,9 @@ const LOOKS: [RegExp, Look][] = [
   [/przyrod|biolog/i, { icon: 'leaf-outline', cat: 'p' }],
   [/geograf/i, { icon: 'earth-outline', cat: 'p' }],
   [/histori|społecze|wos/i, { icon: 'library-outline', cat: 'h' }],
+  // SS-PS is how the school writes its volleyball training. `volleyball`
+  // comes from another icon set than the rest.
+  [/ss[\s-]*ps|siatk/i, { icon: 'volleyball', cat: 't' }],
   [/fizyczn|^wf\b/i, { icon: 'football-outline', cat: 't' }],
   [/muzyk/i, { icon: 'musical-notes-outline', cat: 'h' }],
   [/plastyk/i, { icon: 'color-palette-outline', cat: 'o' }],

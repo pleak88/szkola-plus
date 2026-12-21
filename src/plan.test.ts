@@ -29,5 +29,6 @@ test('a test is tied to its lesson; languages share an icon family', () => {
   assert.equal(testFor(day[0], day, [ev], '2026-12-21'), undefined);
   assert.equal(look('Język polski').icon.startsWith('chatbubble'), true);
   assert.equal(look('Język angielski').icon.startsWith('chatbubble'), true);
+  assert.deepEqual([look('SS-PS').icon, look('ss ps').icon, look('Fizyka').icon], ['volleyball', 'volleyball', 'magnet-outline']);
   assert.deepEqual([abbr('Język angielski'), abbr('Wychowanie fizyczne'), abbr('Matematyka')], ['Angielski', 'WF', 'Matema.']);
 });

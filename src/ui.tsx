@@ -375,7 +375,8 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
 // A plain envelope: a wide rounded body and a flap whose two edges run from
 // the top corners to a point just above the middle.
 export function Envelope({ size, color }: { size: number; color: string }) {
-  const line = Math.max(1.5, size / 12);
+  // The outline icons of the bar draw their lines at a sixteenth of the size.
+  const line = Math.max(1.2, size / 16);
   const w = size - 2 * line;
   const h = size * 0.7 - 2 * line;
   const drop = h * 0.6;

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +12,7 @@ import { KidsLoader } from '../Mascot';
 import { abbr, gradesFor, look, moment, openDay, testFor, type Moment } from '../plan';
 import { useApp } from '../store';
 import { useTheme, type Cat } from '../theme';
-import { Body, Card, Center, KidPhoto, Sheet, Txt, type IconName } from '../ui';
+import { Body, Card, Center, Glass, KidPhoto, Sheet, Txt, type IconName } from '../ui';
 
 const GAP = 6;
 const hm = (value: string) => value.replace(/^0/, '');
@@ -57,7 +58,7 @@ export function Home() {
   const shown = picked ?? auto;
   const at = all.indexOf(shown);
   const days = all.slice(at - (at % 5), at - (at % 5) + 5);
-  // After school the next day is shown by itself, toned down.
+  // After school the next day is shown by itself, marked "jutro".
   const ahead = picked === null && shown > today;
   const tomorrow = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 
@@ -82,9 +83,17 @@ export function Home() {
       <Ionicons name={icon} size={22} color={th.ink} />
     </Pressable>
   );
-  const chip = (icon: IconName, count: number, label: string, onPress: () => void) => (
+  const chip = (icon: IconName | 'missed', count: number, label: string, onPress: () => void) => (
     <Card onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20 }}>
-      <Ionicons name={icon} size={19} color={th.ink} accessibilityLabel={label} />
+      {icon === 'missed' ? (
+        // The calendar of the plan with its dates crossed out: a day missed.
+        <View accessibilityLabel={label} style={{ width: 19, height: 19, alignItems: 'center' }}>
+          <Ionicons name="calendar-clear-outline" size={19} color={th.ink} style={{ position: 'absolute' }} />
+          <Ionicons name="close" size={9} color={th.ink} style={{ marginTop: 7.5 }} />
+        </View>
+      ) : (
+        <Ionicons name={icon} size={19} color={th.ink} accessibilityLabel={label} />
+      )}
       {count ? <Txt style={{ fontSize: 14, fontWeight: '800', color: th.cat.g.fg }}>{count}</Txt> : null}
     </Card>
   );
@@ -93,8 +102,8 @@ export function Home() {
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16 }}>
         {chip('megaphone-outline', unread, t.notices, () => push({ name: 'notices' }))}
-        {chip('clipboard-outline', missed, t.attendance, () => push({ name: 'attendance' }))}
-        {chip('checkbox-outline', todo, t.homework, () => push({ name: 'tasks' }))}
+        {chip('missed', missed, t.attendance, () => push({ name: 'attendance' }))}
+        {chip('pencil-outline', todo, t.homework, () => push({ name: 'tasks' }))}
         <Card onPress={kids.length > 1 ? () => setChoosing(true) : undefined} style={{ marginLeft: 'auto', flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingLeft: 5, paddingRight: 12, borderRadius: 20 }}>
           <KidPhoto kid={kids.find((k) => k.username === username)} name={snapshot.student.firstName} size={30} />
           <Txt numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: '700' }}>{[snapshot.student.firstName, snapshot.student.className].filter(Boolean).join(' · ')}</Txt>
@@ -154,7 +163,7 @@ export function Home() {
                 {m.kind === 'break' && m.index === index ? <BreakRow m={m} /> : null}
                 <LessonRow
                   lesson={l} h={rowH} live={m.kind === 'lesson' && m.index === index ? m : null}
-                  dim={ahead || shown < today || (shown === today && l.to !== '' && l.to <= time)}
+                  dim={shown < today || (shown === today && l.to !== '' && l.to <= time)}
                   test={testFor(l, lessons, snapshot.events, shown)} grades={gradesFor(l, snapshot.grades, shown)}
                   onPress={() => setOpen({ lesson: l, date: shown })}
                 />
@@ -189,6 +198,7 @@ function SubjectIcon({ subject, size, color }: { subject: string; size: number; 
   const th = useTheme();
   const lk = look(subject);
   const ink = color ?? th.cat[lk.cat].fg;
+  if (lk.icon === 'volleyball') return <MaterialCommunityIcons name="volleyball" size={size} color={ink} />;
   if (lk.icon === 'cross') {
     const line = Math.max(1.5, size / 9);
     const bar = { position: 'absolute' as const, borderRadius: line / 2, backgroundColor: ink };
@@ -207,42 +217,42 @@ function SubjectIcon({ subject, size, color }: { subject: string; size: number; 
   );
 }
 
-// The glass switch between the day and the week: the calendar turns into a
-// list while the week is open, since the next tap goes back to the lessons.
+// The switch between the day and the week: one calendar whose date dots
+// stretch into the lines of a list while the week is open, since the next
+// tap goes back to the lessons.
 function WeekToggle({ on, onPress }: { on: boolean; onPress: () => void }) {
   const th = useTheme();
   const turn = useRef(new Animated.Value(on ? 1 : 0)).current;
   useEffect(() => {
-    Animated.timing(turn, { toValue: on ? 1 : 0, duration: 280, easing: Easing.bezier(0.16, 1, 0.3, 1), useNativeDriver: true }).start();
+    Animated.timing(turn, { toValue: on ? 1 : 0, duration: 300, easing: Easing.bezier(0.16, 1, 0.3, 1), useNativeDriver: true }).start();
   }, [on, turn]);
-  const face = (icon: IconName, from: number) => (
-    <Animated.View
-      style={{
-        position: 'absolute',
-        opacity: turn.interpolate({ inputRange: [0, 1], outputRange: [1 - from, from] }),
-        transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: from ? ['-90deg', '0deg'] : ['0deg', '90deg'] }) }, { scale: turn.interpolate({ inputRange: [0, 1], outputRange: from ? [0.5, 1] : [1, 0.5] }) }],
-      }}
-    >
-      <Ionicons name={icon} size={21} color={on ? th.accent : th.ink} />
-    </Animated.View>
+  const dots = turn.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp' });
+  const row = (top: number) => (
+    <View style={{ position: 'absolute', left: 6.5, top, width: 10, height: 1.8, justifyContent: 'center' }}>
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', opacity: dots }}>
+        {[0, 1, 2].map((i) => <View key={i} style={{ width: 2, height: 1.8, borderRadius: 1, backgroundColor: '#fff' }} />)}
+      </Animated.View>
+      <Animated.View style={{ height: 1.8, borderRadius: 1, backgroundColor: '#fff', opacity: turn, transform: [{ scaleX: turn.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }] }} />
+    </View>
   );
   return (
-    <Card onPress={onPress} style={{ width: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
-      {on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 18, backgroundColor: th.accentSoft }]} /> : null}
-      <View accessibilityRole="button" accessibilityLabel={on ? t.day : t.week} style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
-        {face('calendar-outline', 0)}
-        {face('list-outline', 1)}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={on ? t.day : t.week} style={{ width: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: th.accent }}>
+      <Glass radius={18} clear />
+      <View style={{ width: 23, height: 23 }}>
+        <Ionicons name="calendar-clear-outline" size={23} color="#fff" style={{ position: 'absolute' }} />
+        {row(11.5)}
+        {row(15.5)}
       </View>
-    </Card>
+    </Pressable>
   );
 }
 
 function Mark({ cat, icon, children }: { cat: Cat; icon?: IconName; children: string }) {
   const th = useTheme();
   return (
-    <View style={{ height: 17, paddingHorizontal: 8, borderRadius: 9, backgroundColor: th.cat[cat].bg, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+    <View style={{ height: 15, paddingHorizontal: 7, borderRadius: 8, backgroundColor: th.cat[cat].bg, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
       {icon ? <Ionicons name={icon} size={11} color={th.cat[cat].fg} /> : null}
-      <Txt style={{ fontSize: 11, lineHeight: 14, fontWeight: '800', color: th.cat[cat].fg }}>{children}</Txt>
+      <Txt style={{ fontSize: 11, lineHeight: 13, fontWeight: '800', color: th.cat[cat].fg }}>{children}</Txt>
     </View>
   );
 }
@@ -308,7 +318,11 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
   );
   const box = { height: h, borderRadius: 18, paddingLeft: 12, paddingRight: 10, flexDirection: 'row' as const, alignItems: 'center' as const };
   // What is special about the lesson rides the top edge of its card.
-  const mark = lesson.canceled ? <Mark cat="t">{t.odwolana}</Mark> : test ? <Mark cat="t" icon="pencil">{(test.category || t.tests).toLowerCase()}</Mark> : lesson.substitution && !swapped ? <Mark cat="m">{t.substitution}</Mark> : null;
+  const marks = [
+    lesson.canceled ? <Mark key="c" cat="t">{t.odwolana}</Mark> : null,
+    test ? <Mark key="t" cat="t" icon="pencil">{(test.category || t.tests).toLowerCase()}</Mark> : null,
+    lesson.substitution && !lesson.canceled && !swapped ? <Mark key="s" cat="m">{t.substitution}</Mark> : null,
+  ].filter(Boolean);
   return (
     <View style={{ height: h }}>
       {lesson.canceled ? (
@@ -324,7 +338,11 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
           {inner}
         </Card>
       )}
-      {mark ? <View pointerEvents="none" style={{ position: 'absolute', top: -7, right: 14, borderRadius: 9, backgroundColor: th.solid }}>{mark}</View> : null}
+      {marks.length ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: -4, right: 14, flexDirection: 'row', gap: 3 }}>
+          {marks.map((mark, index) => <View key={index} style={{ borderRadius: 8, backgroundColor: th.solid }}>{mark}</View>)}
+        </View>
+      ) : null}
     </View>
   );
 }

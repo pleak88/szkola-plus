@@ -28,8 +28,8 @@ const base = Math.max(0, Math.min(now.getHours() * 60 + now.getMinutes() - 130, 
 const at = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const slot = (i: number, subject: string, room: string, extra: Partial<Lesson> = {}) => l(i + 1, at(base + i * 55), at(base + i * 55 + 45), subject, room, extra);
 const school = [
-  slot(0, 'Matematyka', '12'), slot(1, 'Język polski', '7'), slot(2, 'Przyroda', '21'),
-  slot(3, 'Wychowanie fizyczne', 'gimn.', { substitution: true, was: 'Historia', note: 'Zastępstwo za p. Dąbrowskiego' }), slot(4, 'Język angielski', '9'),
+  slot(0, 'SS-PS', 'hala'), slot(1, 'Język polski', '7'), slot(2, 'Przyroda', '21'),
+  slot(3, 'Wychowanie fizyczne', 'gimn.', { substitution: true, was: 'Historia', note: 'Zastępstwo za p. Dąbrowskiego' }), slot(4, 'Język angielski', '9', { substitution: true }),
   slot(5, 'Muzyka', '3', { canceled: true }), slot(6, 'Religia', '15'),
 ];
 const week = monday(now);

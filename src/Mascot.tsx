@@ -14,6 +14,9 @@ const BOY = { x: 0.501, y: 0.3594, w: 0.333, ratio: 341 / 541, src: require('../
 const FIVE = { x: 0.4238, y: 0.1182, w: 0.1543, ratio: 158 / 213, src: require('../assets/loader/five.png') };
 const PLUS = { x: 0.5957, y: 0.168, w: 0.0791, ratio: 1, src: require('../assets/loader/plus.png') };
 // Where the two palms meet.
+// The same two figures several times larger, for the moment the launch
+// scene shows them magnified; the regular ones take over as they settle.
+const BIG = { girl: require('../assets/loader/girl-big.png'), boy: require('../assets/loader/boy-big.png') };
 const HANDS = { x: 0.503, y: 0.386 };
 const AMBER = '#ffc65a';
 
@@ -62,7 +65,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
           return;
         }
         Animated.parallel([
-          run(white, 120, 260, Easing.out(Easing.quad)),
+          run(white, 120, 320, Easing.out(Easing.quad)),
           run(zoom, 120, 950, SETTLE),
           run(meet, 820, 420, MEET),
           run(clap, 1120, 420, Easing.out(Easing.cubic)),
@@ -86,6 +89,10 @@ export function Splash({ onDone }: { onDone: () => void }) {
     { rotate: meet.interpolate({ inputRange: [0, 1], outputRange: [`${side * 12}deg`, '0deg'] }) },
     ...squash,
   ];
+  // Magnified, the large pictures are shown; near their final size the
+  // regular ones come in under them and the large ones leave.
+  const small = zoom.interpolate({ inputRange: [0, 0.955, 0.985, 1], outputRange: [0, 0, 1, 1] });
+  const large = zoom.interpolate({ inputRange: [0, 0.985, 1], outputRange: [1, 1, 0] });
   const shown = (v: Animated.Value, from: number) => v.interpolate({ inputRange: [0, from, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
 
   return (
@@ -97,8 +104,10 @@ export function Splash({ onDone }: { onDone: () => void }) {
           transform: [{ scale: zoom.interpolate({ inputRange: [0, 1], outputRange: [26, 1] }) }, { rotate: zoom.interpolate({ inputRange: [0, 1], outputRange: ['-12deg', '0deg'] }) }],
         }}
       >
-        <Animated.Image source={GIRL.src} style={[girl, { transformOrigin: '62% 88%', transform: kid(-1) }]} />
-        <Animated.Image source={BOY.src} style={[boy, { transformOrigin: '38% 88%', transform: kid(1) }]} />
+        <Animated.Image source={GIRL.src} style={[girl, { transformOrigin: '62% 88%', transform: kid(-1), opacity: small }]} />
+        <Animated.Image source={BOY.src} style={[boy, { transformOrigin: '38% 88%', transform: kid(1), opacity: small }]} />
+        <Animated.Image source={BIG.girl} style={[girl, { transformOrigin: '62% 88%', transform: kid(-1), opacity: large }]} />
+        <Animated.Image source={BIG.boy} style={[boy, { transformOrigin: '38% 88%', transform: kid(1), opacity: large }]} />
         <View style={{ position: 'absolute', left: HANDS.x * size, top: HANDS.y * size }}>
           <Animated.View
             style={{
