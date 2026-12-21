@@ -620,7 +620,9 @@ export function validateMessage(recipients: string[], topic: string, body: strin
 
 // Where a redirect's Location header points, seen from the page that sent it.
 export function resolveUrl(base: string, location: string): string {
-  if (/^https?:\/\//i.test(location)) return location;
+  // iOS refuses plain http (App Transport Security); Librus sends some
+  // redirects as http:// and answers them with a 301 to https anyway.
+  if (/^https?:\/\//i.test(location)) return location.replace(/^http:/i, 'https:');
   const origin = /^https?:\/\/[^/?#]+/i.exec(base)?.[0] ?? '';
   if (location.startsWith('//')) return `https:${location}`;
   if (location.startsWith('/')) return origin + location;

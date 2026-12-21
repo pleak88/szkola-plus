@@ -113,6 +113,7 @@ test('redirect targets are resolved against the page that sent them', () => {
   assert.equal(p.resolveUrl(base, '/OAuth/Authorization/Grant?client_id=46'), 'https://api.librus.pl/OAuth/Authorization/Grant?client_id=46');
   assert.equal(p.resolveUrl(base, 'Grant?x=1'), 'https://api.librus.pl/OAuth/Grant?x=1');
   assert.equal(p.resolveUrl(base, '//portal.librus.pl/rodzina'), 'https://portal.librus.pl/rodzina');
+  assert.equal(p.resolveUrl(base, 'http://wiadomosci.librus.pl/x?a=1'), 'https://wiadomosci.librus.pl/x?a=1');
 });
 
 test('grades shown in red', () => {
