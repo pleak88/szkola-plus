@@ -51,9 +51,10 @@ function Root() {
   let screen: React.ReactNode;
   if (top?.name === 'compose') screen = <Compose key={stack.length} route={top} />;
   else if (top?.name === 'message') screen = <MessageView key={top.item.id} route={top} />;
+  else if (top?.name === 'tasks') screen = <Tasks />;
   else if (top?.name === 'attendance') screen = <AttendanceScreen />;
   else if (top?.name === 'notices') screen = <NoticesScreen />;
-  else screen = [<Home key="home" />, <Grades key="grades" />, <Messages key="messages" />, <Tasks key="tasks" />, <More key="more" />][tab];
+  else screen = [<Home key="home" />, <Grades key="grades" />, <Messages key="messages" />, <More key="more" />][tab];
 
   return (
     <View style={{ flex: 1 }}>

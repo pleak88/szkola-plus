@@ -29,6 +29,7 @@ export interface Kid {
 const REFRESH_AFTER_MS = 5 * 60 * 1000;
 
 export type Route =
+  | { name: 'tasks' }
   | { name: 'attendance' }
   | { name: 'notices' }
   | { name: 'message'; mailbox: Mailbox; item: MessageItem }

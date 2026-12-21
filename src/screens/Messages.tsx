@@ -19,12 +19,13 @@ import { BackBar, Body, Btn, Card, Center, Seg, Tile, Txt, s } from '../ui';
 const BOXES: Mailbox[] = ['inbox', 'outbox', 'archive/inbox'];
 const CATS: Cat[] = ['m', 'g', 'p', 'o', 'h', 't'];
 
-export function Avatar({ name }: { name: string }) {
+// `bell`: a notice, which has no person behind it worth two letters.
+export function Avatar({ name, bell }: { name: string; bell?: boolean }) {
   const th = useTheme();
   const cat = CATS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % CATS.length];
   return (
     <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: th.cat[cat].bg, alignItems: 'center', justifyContent: 'center' }}>
-      <Txt style={{ color: th.cat[cat].fg, fontWeight: '800' }}>{initials(name)}</Txt>
+      {bell ? <Ionicons name="notifications-outline" size={22} color={th.cat[cat].fg} /> : <Txt style={{ color: th.cat[cat].fg, fontWeight: '800' }}>{initials(name)}</Txt>}
     </View>
   );
 }

@@ -50,13 +50,15 @@ export function gradesFor(lesson: Lesson, grades: Grade[], date: string): Grade[
   return grades.filter((g) => !g.final && g.subject === lesson.subject && g.addDate.startsWith(date));
 }
 
-export type Look = { icon: string; cat: 'g' | 'm' | 'h' | 't' | 'p' | 'o' };
+export type Look = { icon: string; cat: 'g' | 'm' | 'h' | 't' | 'p' | 'o'; tag?: string };
 
-// Polish and the foreign languages share the speech bubble: both are languages.
+// Every language is the same speech bubble; Polish and English say which
+// one inside it.
 const LOOKS: [RegExp, Look][] = [
   [/matemat/i, { icon: 'calculator-outline', cat: 'm' }],
-  [/polski/i, { icon: 'chatbubble-ellipses-outline', cat: 'g' }],
-  [/j[eę]zyk|angiel|niemiec|hiszpa|francus/i, { icon: 'chatbubbles-outline', cat: 'o' }],
+  [/polski/i, { icon: 'chatbubble-outline', cat: 'g', tag: 'PL' }],
+  [/angiel/i, { icon: 'chatbubble-outline', cat: 'o', tag: 'ENG' }],
+  [/j[eę]zyk|niemiec|hiszpa|francus/i, { icon: 'chatbubble-outline', cat: 'o' }],
   [/przyrod|biolog/i, { icon: 'leaf-outline', cat: 'p' }],
   [/geograf/i, { icon: 'earth-outline', cat: 'p' }],
   [/histori|społecze|wos/i, { icon: 'library-outline', cat: 'h' }],

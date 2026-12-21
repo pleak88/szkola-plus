@@ -66,11 +66,12 @@ export function Home() {
 
   const unread = snapshot.notices.filter((n) => !n.wasRead).length;
   const semester = snapshot.student.endFirstSemester && today > snapshot.student.endFirstSemester ? 2 : 1;
+  const todo = snapshot.assignments.filter((a) => a.dueDate >= today).length + snapshot.events.filter((e) => e.date >= today).length;
   const missed = snapshot.attendances.filter((a) => !a.presence && a.semester === semester).length;
 
   // What is left for the plan between the two rows above it and the tab bar.
   const room = height - (insets.top + 6) - 40 - 10 - 56 - 10 - (insets.bottom + 110) - (problem ? 50 : 0);
-  const rowH = Math.max(40, Math.min(58, Math.floor((room - (m.kind === 'break' ? 26 + GAP : 0)) / Math.max(lessons.length, 1)) - GAP));
+  const rowH = Math.max(44, Math.min(60, Math.floor((room - (m.kind === 'break' ? 26 + GAP : 0)) / Math.max(lessons.length, 1)) - GAP));
 
   const d0 = day(days[0]);
   const d4 = day(days[4]);
@@ -92,7 +93,8 @@ export function Home() {
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16 }}>
         {chip('megaphone-outline', unread, t.notices, () => push({ name: 'notices' }))}
-        {chip('person-outline', missed, t.attendance, () => push({ name: 'attendance' }))}
+        {chip('person-remove-outline', missed, t.attendance, () => push({ name: 'attendance' }))}
+        {chip('checkbox-outline', todo, t.homework, () => push({ name: 'tasks' }))}
         <Card onPress={kids.length > 1 ? () => setChoosing(true) : undefined} style={{ marginLeft: 'auto', flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingLeft: 5, paddingRight: 12, borderRadius: 20 }}>
           <KidPhoto kid={kids.find((k) => k.username === username)} name={snapshot.student.firstName} size={30} />
           <Txt numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: '700' }}>{[snapshot.student.firstName, snapshot.student.className].filter(Boolean).join(' · ')}</Txt>
@@ -184,6 +186,19 @@ export function Home() {
   );
 }
 
+// The subject's sign; a language carries its short name inside the bubble.
+function SubjectIcon({ subject, size, color }: { subject: string; size: number; color?: string }) {
+  const th = useTheme();
+  const lk = look(subject);
+  const ink = color ?? th.cat[lk.cat].fg;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={lk.icon as IconName} size={size} color={ink} style={{ position: 'absolute' }} />
+      {lk.tag && size >= 20 ? <Txt style={{ fontSize: size * (lk.tag.length > 2 ? 0.26 : 0.32), lineHeight: size * 0.4, marginBottom: size * 0.1, fontWeight: '800', letterSpacing: -0.2, color: ink }}>{lk.tag}</Txt> : null}
+    </View>
+  );
+}
+
 function Mark({ cat, icon, children }: { cat: Cat; icon?: IconName; children: string }) {
   const th = useTheme();
   return (
@@ -231,17 +246,17 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
   const lk = look(lesson.subject);
   const tone = th.cat[lk.cat];
   const swapped = Boolean(lesson.was) && lesson.was !== lesson.subject;
-  const name = { fontSize: 14, lineHeight: 18, fontWeight: '800' as const, letterSpacing: 0.2 };
+  const name = { fontSize: 16, lineHeight: 20, fontWeight: '800' as const, letterSpacing: 0.2 };
   const inner = (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, opacity: dim ? 0.5 : 1 }}>
-      <Ionicons name={lk.icon as IconName} size={24} color={lesson.canceled ? th.ink3 : tone.fg} />
+      <SubjectIcon subject={lesson.subject} size={28} color={lesson.canceled ? th.ink3 : tone.fg} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt numberOfLines={1} adjustsFontSizeToFit={swapped} minimumFontScale={0.7} style={[name, lesson.canceled && { color: th.ink2, textDecorationLine: 'line-through' }]}>
           {swapped ? <Txt style={[name, { color: th.ink3, textDecorationLine: 'line-through' }]}>{lesson.was.toUpperCase()}</Txt> : null}
           {swapped ? ' → ' : ''}
           {lesson.subject.toUpperCase()}
         </Txt>
-        <Txt numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: th.ink2 }}>{[span(lesson), lesson.room ? `s. ${lesson.room}` : '', brief(lesson.teacher)].filter(Boolean).join(' · ')}</Txt>
+        <Txt numberOfLines={1} style={{ fontSize: 13, lineHeight: 17, color: th.ink2 }}>{[span(lesson), lesson.room ? `s. ${lesson.room}` : '', brief(lesson.teacher)].filter(Boolean).join(' · ')}</Txt>
       </View>
       {live ? (
         <View style={{ alignItems: 'flex-end' }}>
@@ -249,25 +264,30 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
           <Txt style={{ fontSize: 10, lineHeight: 13, color: th.ink2, fontWeight: '600' }}>{t.toBell}</Txt>
         </View>
       ) : (
-        <>
-          {grades.slice(0, 2).map((g) => <GradeTile key={g.id} grade={g} size={24} />)}
-          {lesson.canceled ? <Mark cat="t">{t.odwolana}</Mark> : test ? <Mark cat="t" icon="pencil">{(test.category || t.tests).toLowerCase()}</Mark> : lesson.substitution && !swapped ? <Mark cat="m">{t.substitution}</Mark> : null}
-        </>
+        grades.slice(0, 2).map((g) => <GradeTile key={g.id} grade={g} size={26} />)
       )}
     </View>
   );
   const box = { height: h, borderRadius: 18, paddingLeft: 12, paddingRight: 10, flexDirection: 'row' as const, alignItems: 'center' as const };
-  if (lesson.canceled) return <Pressable onPress={onPress} style={[box, { borderWidth: 1.5, borderStyle: 'dashed', borderColor: th.ink3 }]}>{inner}</Pressable>;
+  // What is special about the lesson rides the top edge of its card.
+  const mark = lesson.canceled ? <Mark cat="t">{t.odwolana}</Mark> : test ? <Mark cat="t" icon="pencil">{(test.category || t.tests).toLowerCase()}</Mark> : lesson.substitution && !swapped ? <Mark cat="m">{t.substitution}</Mark> : null;
   return (
-    <Card onPress={onPress} style={[box, live && { overflow: 'hidden' }]}>
-      {live ? (
-        <>
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(live.part * 100).toFixed(1)}%` as `${number}%`, backgroundColor: `${tone.fg}55`, borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.55)' }} />
-          <Ring color={tone.fg} />
-        </>
-      ) : null}
-      {inner}
-    </Card>
+    <View style={{ height: h }}>
+      {lesson.canceled ? (
+        <Pressable onPress={onPress} style={[box, { borderWidth: 1.5, borderStyle: 'dashed', borderColor: th.ink3 }]}>{inner}</Pressable>
+      ) : (
+        <Card onPress={onPress} style={[box, live && { overflow: 'hidden' }]}>
+          {live ? (
+            <>
+              <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(live.part * 100).toFixed(1)}%` as `${number}%`, backgroundColor: `${tone.fg}55`, borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.55)' }} />
+              <Ring color={tone.fg} />
+            </>
+          ) : null}
+          {inner}
+        </Card>
+      )}
+      {mark ? <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: 14, borderRadius: 11, backgroundColor: th.solid }}>{mark}</View> : null}
+    </View>
   );
 }
 
@@ -379,7 +399,7 @@ function LessonDetails({ lesson, date, test, grades }: { lesson: Lesson; date: s
   return (
     <View style={{ paddingHorizontal: 22 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-        <Ionicons name={lk.icon as IconName} size={30} color={th.cat[lk.cat].fg} />
+        <SubjectIcon subject={lesson.subject} size={32} />
         <Txt style={{ flex: 1, fontSize: 20, lineHeight: 24, fontWeight: '800', letterSpacing: 0.2 }}>{lesson.subject.toUpperCase()}</Txt>
       </View>
       {line('time-outline', `${shortDate(day(date))} · ${span(lesson)}`)}

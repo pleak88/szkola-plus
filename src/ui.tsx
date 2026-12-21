@@ -2,7 +2,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -163,7 +163,7 @@ export function BackBar({ label }: { label?: string }) {
   return (
     <Pressable onPress={pop} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingLeft: 12, alignSelf: 'flex-start', paddingRight: 20 }}>
       <Ionicons name="chevron-back" size={22} color={th.accent} />
-      <Txt style={{ color: th.accent, fontSize: 16, fontWeight: '700' }}>{label ?? [t.tabHome, t.tabGrades, t.messages, t.tabTasks, t.settings][tab]}</Txt>
+      <Txt style={{ color: th.accent, fontSize: 16, fontWeight: '700' }}>{label ?? [t.tabHome, t.tabGrades, t.messages, t.settings][tab]}</Txt>
     </Pressable>
   );
 }
@@ -309,6 +309,13 @@ export function Body({ children, head, top = true, refreshable = true, swipe }: 
 export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: React.ReactNode }) {
   const th = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // The dimming fades in where it is and only the panel slides up; closing
+  // plays the same backwards, so the content is kept until it is gone.
+  const [mounted, setMounted] = useState(visible);
+  const enter = useRef(new Animated.Value(0)).current;
+  const kept = useRef(children);
+  if (visible) kept.current = children;
   // Dragged down by the handle (or any part that does not scroll) to close.
   const drag = useRef(new Animated.Value(0)).current;
   const close = useRef(onClose);
@@ -339,27 +346,37 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
       onPanResponderTerminate: () => drag.setValue(0),
     }),
   ).current;
+  useEffect(() => {
+    if (visible) {
+      drag.setValue(0);
+      setMounted(true);
+      Animated.timing(enter, { toValue: 1, duration: 320, easing: Easing.bezier(0.16, 1, 0.3, 1), useNativeDriver: true }).start();
+    } else {
+      Animated.timing(enter, { toValue: 0, duration: 220, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => finished && setMounted(false));
+    }
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onShow={() => drag.setValue(0)}>
-      <Pressable style={{ flex: 1, backgroundColor: th.dim }} onPress={onClose} />
-      <Animated.View {...pan.panHandlers} style={{ backgroundColor: th.solid, borderTopLeftRadius: 34, borderTopRightRadius: 34, paddingBottom: insets.bottom + 16, maxHeight: '82%', marginTop: -34, transform: [{ translateY: drag }] }}>
-        <View {...grip.panHandlers} style={{ paddingTop: 12, paddingBottom: 22 }}>
-          <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: th.ink3, opacity: 0.5, alignSelf: 'center' }} />
-        </View>
-        {children}
-      </Animated.View>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: th.dim, opacity: enter }]}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+        </Animated.View>
+        <Animated.View {...pan.panHandlers} style={{ backgroundColor: th.solid, borderTopLeftRadius: 34, borderTopRightRadius: 34, paddingBottom: insets.bottom + 16, maxHeight: '82%', transform: [{ translateY: Animated.add(drag, enter.interpolate({ inputRange: [0, 1], outputRange: [height, 0] })) }] }}>
+          <View {...grip.panHandlers} style={{ paddingTop: 12, paddingBottom: 22 }}>
+            <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: th.ink3, opacity: 0.5, alignSelf: 'center' }} />
+          </View>
+          {kept.current}
+        </Animated.View>
+      </View>
     </Modal>
   );
 }
 
-// Messages sit in the middle and are a little larger: the section opened
-// most often after the plan.
-const TABS: { icon: IconName | null; label: string }[] = [
+const TABS: { icon: IconName; label: string }[] = [
   { icon: 'home-outline', label: t.tabHome },
-  { icon: null, label: t.tabGrades },
+  { icon: 'star-outline', label: t.tabGrades },
   { icon: 'mail-outline', label: t.tabMessages },
-  { icon: 'checkbox-outline', label: t.tabTasks },
-  { icon: 'options-outline', label: t.settings },
+  { icon: 'settings-outline', label: t.settings },
 ];
 
 export function TabBar() {
@@ -377,26 +394,19 @@ export function TabBar() {
       <Glass radius={33} />
       {TABS.map((item, index) => {
         const on = index === tab;
-        const main = index === 2;
-        const color = on || main ? th.accent : th.ink2;
         return (
-          <Pressable key={item.label} onPress={() => setTab(index)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: main ? 1.25 : 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 27, backgroundColor: on ? th.accentSoft : 'transparent' }}>
-            <View>
-              {item.icon ? (
-                <Ionicons name={item.icon} size={main ? 29 : 22} color={color} />
-              ) : (
-                // A grade in its tile, as grades look everywhere in the app.
-                <View style={{ width: 21, height: 21, marginVertical: 0.5, borderRadius: 6, borderWidth: 1.8, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
-                  <Txt style={{ fontSize: 12, lineHeight: 15, fontWeight: '800', color }}>5</Txt>
-                </View>
-              )}
-              {main && unread > 0 ? (
-                <View style={{ position: 'absolute', top: -4, right: -9, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: th.amber[1], alignItems: 'center', justifyContent: 'center' }}>
-                  <Txt style={{ color: th.amberInk, fontSize: 11, fontWeight: '800', lineHeight: 14 }}>{unread}</Txt>
-                </View>
-              ) : null}
+          <Pressable key={item.label} onPress={() => setTab(index)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 27, backgroundColor: on ? th.accentSoft : 'transparent' }}>
+            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={item.icon} size={index === 1 ? 26 : 23} color={on ? th.accent : th.ink2} style={index === 1 ? { marginVertical: -1.5 } : undefined} />
+              {/* The star of the grades carries a five. */}
+              {index === 1 ? <Txt style={{ position: 'absolute', top: 6.5, fontSize: 9, lineHeight: 11, fontWeight: '800', color: on ? th.accent : th.ink2 }}>5</Txt> : null}
             </View>
-            <Txt numberOfLines={1} style={{ fontSize: main ? 11 : 10, fontWeight: main ? '800' : '600', color: on ? th.accent : main ? th.ink : th.ink2 }}>{item.label}</Txt>
+            <Txt style={{ fontSize: 11, fontWeight: '600', color: on ? th.accent : th.ink2 }}>{item.label}</Txt>
+            {index === 2 && unread > 0 ? (
+              <View style={{ position: 'absolute', top: 5, left: '50%', marginLeft: 6, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: th.cat.t.fg, alignItems: 'center', justifyContent: 'center' }}>
+                <Txt style={{ color: '#fff', fontSize: 11, fontWeight: '800', lineHeight: 14 }}>{unread}</Txt>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}

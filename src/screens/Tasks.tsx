@@ -5,7 +5,7 @@ import { parseDate, shortDate } from '../dates';
 import { t } from '../i18n';
 import { iso } from '../librus/api';
 import { useApp } from '../store';
-import { Body, Center, Row, Seg, Tag, s } from '../ui';
+import { BackBar, Body, Center, Row, Seg, Tag, s } from '../ui';
 
 // Homework and tests still ahead, side by side; a row opens to its full
 // text on a tap.
@@ -23,7 +23,7 @@ export function Tasks() {
   const tests = (snapshot?.events ?? []).filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const count = (label: string, n: number) => (n ? `${label} · ${n}` : label);
   return (
-    <Body swipe={{ value: box, count: 2, onChange: setBox }} head={<Seg options={[count(t.homework, tasks.length), count(t.tests, tests.length)]} value={box} onChange={setBox} />}>
+    <Body swipe={{ value: box, count: 2, onChange: setBox }} head={<><BackBar /><Seg options={[count(t.homework, tasks.length), count(t.tests, tests.length)]} value={box} onChange={setBox} /></>}>
       <View style={s.list}>
         {box === 1
           ? tests.map((e) => (

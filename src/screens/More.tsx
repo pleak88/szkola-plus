@@ -114,7 +114,7 @@ export function NoticesScreen() {
               if (!n.wasRead) markNoticeRead(n.id);
             }} style={{ paddingVertical: 12, paddingHorizontal: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Avatar name={n.author || n.subject} />
+              <Avatar bell name={n.author || n.subject} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt numberOfLines={2} style={{ fontSize: 16, fontWeight: n.wasRead ? '600' : '800' }}>{n.subject}</Txt>
                 <Txt numberOfLines={1} style={{ fontSize: 13, color: th.ink2 }}>{[n.author, when(n.startDate)].filter(Boolean).join(' · ')}</Txt>
