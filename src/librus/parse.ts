@@ -32,6 +32,8 @@ export interface Lesson {
   canceled: boolean;
   substitution: boolean;
   note: string;
+  // The subject this lesson replaced, when it is a substitution.
+  was: string;
 }
 
 export interface SchoolEvent {
@@ -312,6 +314,7 @@ export function parseTimetable(
           canceled: Boolean(raw.IsCanceled),
           substitution: Boolean(raw.IsSubstitutionClass),
           note: text(raw.SubstitutionNote),
+          was: ref.subjects.get(asInt(obj(raw.OrgSubject).Id) ?? -1) ?? '',
         });
       }
     }

@@ -19,7 +19,7 @@ const ERRORS: Record<string, [string, string]> = {
 export function Login() {
   const th = useTheme();
   const insets = useSafeAreaInsets();
-  const { signIn } = useApp();
+  const { signIn, adding, setAdding } = useApp();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ export function Login() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 24, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Image source={require('../../assets/icon.png')} style={{ width: 84, height: 84, borderRadius: 19, alignSelf: 'center', marginBottom: 26 }} />
         <Txt style={[s.h1, { textAlign: 'center' }]}>{t.appName}</Txt>
-        <Txt style={{ color: th.ink2, fontSize: 16, lineHeight: 23, fontWeight: '400', textAlign: 'center', marginTop: 8 }}>{t.loginHint}</Txt>
+        <Txt style={{ color: th.ink2, fontSize: 16, lineHeight: 23, fontWeight: '400', textAlign: 'center', marginTop: 8 }}>{adding ? t.addChildHint : t.loginHint}</Txt>
 
         <Card style={{ marginTop: 28, height: 60, paddingHorizontal: 20, borderRadius: 22, justifyContent: 'center' }}>
           <Txt style={{ fontSize: 12, color: th.ink2, fontWeight: '600' }}>{t.loginUser}</Txt>
@@ -60,8 +60,13 @@ export function Login() {
         ) : null}
 
         <View style={{ marginTop: 18 }}>
-          <Btn label={t.loginButton} onPress={() => void submit()} busy={busy} disabled={!username.trim() || !password} />
+          <Btn label={adding ? t.addChild : t.loginButton} onPress={() => void submit()} busy={busy} disabled={!username.trim() || !password} />
         </View>
+        {adding ? (
+          <View style={{ marginTop: 10 }}>
+            <Btn ghost label={t.cancel} onPress={() => setAdding(false)} disabled={busy} />
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 22 }}>
           <Ionicons name="lock-closed-outline" size={18} color={th.cat.p.fg} />
           <Txt style={{ flex: 1, fontSize: 13, lineHeight: 19, color: th.ink2, fontWeight: '400' }}>{t.loginSafe}</Txt>

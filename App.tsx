@@ -7,16 +7,16 @@ import { Grades } from './src/screens/Grades';
 import { Home } from './src/screens/Home';
 import { Login } from './src/screens/Login';
 import { Compose, MessageView, Messages } from './src/screens/Messages';
-import { AttendanceScreen, More, NoticesScreen, SettingsScreen } from './src/screens/More';
+import { AttendanceScreen, More, NoticesScreen } from './src/screens/More';
 import { Splash } from './src/Mascot';
-import { ChangesScreen, Plan, TasksScreen } from './src/screens/Plan';
+import { Tasks } from './src/screens/Tasks';
 import { AppProvider, useApp } from './src/store';
 import { useTheme } from './src/theme';
 import { Background, TabBar } from './src/ui';
 
 function Root() {
   const th = useTheme();
-  const { phase, tab, stack, pop } = useApp();
+  const { phase, adding, tab, stack, pop } = useApp();
   const { width } = useWindowDimensions();
   // Swipe from the left edge goes back, as in iOS: the screen follows the
   // finger and leaves once it is dragged far enough.
@@ -44,21 +44,16 @@ function Root() {
       </View>
     );
   }
-  if (phase === 'login') return <Login />;
+  if (phase === 'login' || adding) return <Login />;
 
   const top = stack[stack.length - 1];
   const bar = top?.name !== 'compose' && top?.name !== 'message';
   let screen: React.ReactNode;
   if (top?.name === 'compose') screen = <Compose key={stack.length} route={top} />;
   else if (top?.name === 'message') screen = <MessageView key={top.item.id} route={top} />;
-  else if (top?.name === 'plan') screen = <Plan />;
-  else if (top?.name === 'tasks') screen = <TasksScreen />;
-  else if (top?.name === 'tests') screen = <TasksScreen tests />;
-  else if (top?.name === 'changes') screen = <ChangesScreen />;
   else if (top?.name === 'attendance') screen = <AttendanceScreen />;
   else if (top?.name === 'notices') screen = <NoticesScreen />;
-  else if (top?.name === 'settings') screen = <SettingsScreen />;
-  else screen = [<Home key="home" />, <Grades key="grades" />, <Messages key="messages" />, <More key="more" />][tab];
+  else screen = [<Home key="home" />, <Grades key="grades" />, <Messages key="messages" />, <Tasks key="tasks" />, <More key="more" />][tab];
 
   return (
     <View style={{ flex: 1 }}>

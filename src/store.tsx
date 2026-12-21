@@ -12,22 +12,37 @@ import type { FullMessage, MessageItem } from './librus/parse';
 import { CREDENTIALS_KEY, SNAPSHOT_KEY, disableNotifications, enableNotifications, setBadge } from './notify';
 
 const SEEN_KEY = 'seenGrades.v1';
+// Every child is a Synergia login of its own. All of them are kept in the
+// keychain; CREDENTIALS_KEY and SNAPSHOT_KEY always hold the chosen one, so
+// the background check keeps working on it.
+const ACCOUNTS_KEY = 'librus.accounts';
+const KIDS_KEY = 'kids.v1';
+const stash = (username: string) => `${SNAPSHOT_KEY}:${username}`;
+
+type Creds = { username: string; password: string };
+export interface Kid {
+  username: string;
+  name: string;
+  // A small picture as a data URI, chosen in the settings.
+  photo?: string;
+}
 const REFRESH_AFTER_MS = 5 * 60 * 1000;
 
 export type Route =
-  | { name: 'plan' }
-  | { name: 'tasks' }
-  | { name: 'tests' }
-  | { name: 'changes' }
   | { name: 'attendance' }
   | { name: 'notices' }
-  | { name: 'settings' }
   | { name: 'message'; mailbox: Mailbox; item: MessageItem }
   | { name: 'compose'; reply?: FullMessage };
 
 interface AppValue {
   phase: 'boot' | 'login' | 'ready';
   username: string;
+  kids: Kid[];
+  // The login screen is open to add one more child.
+  adding: boolean;
+  setAdding: (on: boolean) => void;
+  switchKid: (username: string) => Promise<void>;
+  setPhoto: (username: string, photo: string | undefined) => void;
   snapshot: Snapshot | null;
   loading: boolean;
   problem: ErrorKind | null;
@@ -67,6 +82,22 @@ function kindOf(err: unknown): ErrorKind {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<AppValue['phase']>('boot');
   const [username, setUsername] = useState('');
+  const [kids, setKids] = useState<Kid[]>([]);
+  const [adding, setAdding] = useState(false);
+  const accounts = useRef<Creds[]>([]);
+  const usernameRef = useRef('');
+  usernameRef.current = username;
+  // Counts the switches between children: an answer that arrives for the
+  // child shown before is dropped.
+  const turn = useRef(0);
+  // The first load of a child: everything already there counts as seen.
+  const welcome = useRef(false);
+  const saveKids = (next: Kid[]) => {
+    setKids(next);
+    if (!DEMO) void AsyncStorage.setItem(KIDS_KEY, JSON.stringify(next));
+  };
+  const kidsRef = useRef<Kid[]>([]);
+  kidsRef.current = kids;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<ErrorKind | null>(null);
@@ -83,21 +114,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (busy.current) return;
     busy.current = true;
     setLoading(true);
+    const mine = turn.current;
     try {
       const fresh = await backend.loadSnapshot();
+      if (mine !== turn.current) return;
       setSnapshot(fresh);
+      const who = usernameRef.current;
+      const known = kidsRef.current.find((k) => k.username === who);
+      if (who && known?.name !== fresh.student.firstName) saveKids(known ? kidsRef.current.map((k) => (k === known ? { ...k, name: fresh.student.firstName } : k)) : [...kidsRef.current, { username: who, name: fresh.student.firstName }]);
       setMessageTries(0);
       setProblem(null);
       setBadge(fresh.messages.unread);
-      // The very first load: everything already there counts as seen.
       setSeenGrades((seen) => {
-        if (snapshotRef.current !== null || seen.size) return seen;
-        const all = new Set(fresh.grades.map((g) => g.id));
+        if (!welcome.current) return seen;
+        welcome.current = false;
+        const all = new Set([...seen, ...fresh.grades.map((g) => g.id)]);
         if (!DEMO) void AsyncStorage.setItem(SEEN_KEY, JSON.stringify([...all]));
         return all;
       });
       if (!DEMO) void AsyncStorage.setItem(SNAPSHOT_KEY, JSON.stringify(fresh));
     } catch (err) {
+      if (mine !== turn.current) return;
       const kind = kindOf(err);
       setProblem(kind);
       setProblemDetail(String(err instanceof Error ? err.message : err).slice(0, 140));
@@ -113,6 +150,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void (async () => {
       if (DEMO) {
         setUsername('demo');
+        usernameRef.current = 'demo';
+        accounts.current = [{ username: 'demo', password: '' }];
         setPhase('ready');
         await refresh();
         return;
@@ -122,10 +161,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setPhase('login');
         return;
       }
-      const creds = JSON.parse(stored) as { username: string; password: string };
+      const creds = JSON.parse(stored) as Creds;
       backend.setCredentials(creds);
       setUsername(creds.username);
-      const [cached, seen] = await Promise.all([AsyncStorage.getItem(SNAPSHOT_KEY), AsyncStorage.getItem(SEEN_KEY)]);
+      usernameRef.current = creds.username;
+      const [cached, seen, all, known] = await Promise.all([AsyncStorage.getItem(SNAPSHOT_KEY), AsyncStorage.getItem(SEEN_KEY), SecureStore.getItemAsync(ACCOUNTS_KEY).catch(() => null), AsyncStorage.getItem(KIDS_KEY)]);
+      accounts.current = all ? (JSON.parse(all) as Creds[]) : [creds];
+      if (known) {
+        kidsRef.current = JSON.parse(known) as Kid[];
+        setKids(kidsRef.current);
+      }
+      welcome.current = !cached && !seen;
       if (seen) setSeenGrades(new Set(JSON.parse(seen) as number[]));
       if (cached) {
         snapshotRef.current = JSON.parse(cached) as Snapshot;
@@ -148,6 +194,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
     return () => sub.remove();
   }, [phase, refresh]);
+
+  const saveAccounts = (next: Creds[]) => {
+    accounts.current = next;
+    if (DEMO) return Promise.resolve();
+    return SecureStore.setItemAsync(ACCOUNTS_KEY, JSON.stringify(next), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
+  };
+  // Puts the shown child's data aside before another child takes the screen.
+  const leave = async () => {
+    turn.current += 1;
+    busy.current = false;
+    setLoading(false);
+    if (!DEMO && usernameRef.current && snapshotRef.current) await AsyncStorage.setItem(stash(usernameRef.current), JSON.stringify(snapshotRef.current));
+    await backend.logout();
+  };
+  const show = async (creds: Creds) => {
+    backend.setCredentials(creds);
+    const cached = DEMO ? null : await AsyncStorage.getItem(stash(creds.username));
+    if (!DEMO) {
+      await SecureStore.setItemAsync(CREDENTIALS_KEY, JSON.stringify(creds), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
+      if (cached) await AsyncStorage.setItem(SNAPSHOT_KEY, cached);
+      else await AsyncStorage.removeItem(SNAPSHOT_KEY);
+    }
+    snapshotRef.current = cached ? (JSON.parse(cached) as Snapshot) : null;
+    setSnapshot(snapshotRef.current);
+    welcome.current = !cached;
+    usernameRef.current = creds.username;
+    setUsername(creds.username);
+    setProblem(null);
+    setStack([]);
+    setTabState(0);
+  };
+  const switchKid = async (to: string) => {
+    const creds = accounts.current.find((a) => a.username === to);
+    if (!creds || to === usernameRef.current) return;
+    await leave();
+    await show(creds);
+    void refresh();
+  };
 
   const refreshMessages = useCallback(async () => {
     try {
@@ -182,6 +266,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => ({
       phase,
       username,
+      kids,
+      adding,
+      setAdding,
+      switchKid,
+      setPhoto: (who, photo) => saveKids(kidsRef.current.map((k) => (k.username === who ? { ...k, photo } : k))),
       snapshot,
       loading,
       problem,
@@ -191,27 +280,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       tab,
       stack,
       refresh,
+      // The first child, or one more: the child shown until now is put aside
+      // and, if Librus refuses the new login, comes back by itself with the
+      // next request.
       signIn: async (user, password) => {
+        const creds = { username: user, password };
+        await leave();
         try {
           await backend.login(user, password);
         } catch (err) {
           return { kind: kindOf(err), detail: err instanceof Error ? err.message : '' };
         }
-        backend.setCredentials({ username: user, password });
-        await SecureStore.setItemAsync(CREDENTIALS_KEY, JSON.stringify({ username: user, password }), {
-          keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
-        });
-        setUsername(user);
-        setProblem(null);
+        await saveAccounts([...accounts.current.filter((a) => a.username !== user), creds]);
+        await show(creds);
+        setAdding(false);
         setPhase('ready');
         void refresh();
         return null;
       },
+      // Removes the shown child from the phone; another one, if there is
+      // one, takes the screen.
       signOut: async () => {
-        await disableNotifications();
+        const gone = usernameRef.current;
+        turn.current += 1;
+        const rest = accounts.current.filter((a) => a.username !== gone);
+        await saveAccounts(rest);
+        saveKids(kidsRef.current.filter((k) => k.username !== gone));
         await backend.logout();
+        if (!DEMO) await AsyncStorage.removeItem(stash(gone));
+        if (rest.length) {
+          await show(rest[0]);
+          void refresh();
+          return;
+        }
+        await disableNotifications();
         await SecureStore.deleteItemAsync(CREDENTIALS_KEY).catch(() => undefined);
-        await AsyncStorage.multiRemove([SNAPSHOT_KEY, SEEN_KEY]);
+        await SecureStore.deleteItemAsync(ACCOUNTS_KEY).catch(() => undefined);
+        await AsyncStorage.multiRemove([SNAPSHOT_KEY, SEEN_KEY, KIDS_KEY]);
+        usernameRef.current = '';
         snapshotRef.current = null;
         setSnapshot(null);
         setSeenGrades(new Set());
@@ -224,9 +330,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       messagesStopped,
       retryMessages,
       markGradesSeen: () => {
-        const all = new Set((snapshotRef.current?.grades ?? []).map((g) => g.id));
-        setSeenGrades(all);
-        if (!DEMO) void AsyncStorage.setItem(SEEN_KEY, JSON.stringify([...all]));
+        // Added to what is known, so the other children's grades stay seen.
+        setSeenGrades((seen) => {
+          const all = new Set([...seen, ...(snapshotRef.current?.grades ?? []).map((g) => g.id)]);
+          if (!DEMO) void AsyncStorage.setItem(SEEN_KEY, JSON.stringify([...all]));
+          return all;
+        });
       },
       markMessageRead: (id) => {
         setSnapshot((s) => {
@@ -252,7 +361,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       push: (route) => setStack((s) => [...s, route]),
       pop: () => setStack((s) => s.slice(0, -1)),
     }),
-    [phase, username, snapshot, loading, problem, problemDetail, seenGrades, notifications, tab, stack, refresh, refreshMessages, messagesStopped, retryMessages],
+    [phase, username, kids, adding, snapshot, loading, problem, problemDetail, seenGrades, notifications, tab, stack, refresh, refreshMessages, messagesStopped, retryMessages],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

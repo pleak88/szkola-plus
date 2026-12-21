@@ -1,4 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
 import { Alert, LayoutAnimation, Pressable, View } from 'react-native';
 
@@ -8,26 +9,50 @@ import { iso } from '../librus/api';
 import { useApp } from '../store';
 import { Avatar } from './Messages';
 import { useTheme } from '../theme';
-import { BackBar, Body, Card, Chevron, Head, Label, Pill, Row, Seg, Tag, Txt, s } from '../ui';
+import { BackBar, Body, Card, Chevron, KidPhoto, Label, Pill, Row, Seg, Tag, Txt, s } from '../ui';
+
+// A square, small picture: it is kept with the app's own data.
+// ponytail: stored as a data URI in AsyncStorage; a file on disk if pictures ever get large.
+async function pickPhoto(): Promise<string | null> {
+  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [1, 1], quality: 0.2, base64: true });
+  const asset = res.canceled ? null : res.assets[0];
+  return asset?.base64 ? `data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64}` : null;
+}
 
 export function More() {
   const th = useTheme();
-  const { snapshot } = useApp();
+  const { snapshot, kids, username, switchKid, setPhoto, setAdding } = useApp();
   const student = snapshot?.student;
+  const change = (who: string) => void pickPhoto().then((photo) => photo && setPhoto(who, photo));
   return (
     <Body>
-      <Head title={t.settings} />
-      {student ? (
-        <Card style={{ marginHorizontal: 16, marginTop: 14, height: 76, paddingLeft: 14, paddingRight: 16, flexDirection: 'row', alignItems: 'center', gap: 13 }}>
-          <LinearGradient colors={th.hero} style={{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' }}>
-            <Txt style={{ color: '#fff', fontSize: 19, fontWeight: '800' }}>{student.firstName.slice(0, 1)}</Txt>
-          </LinearGradient>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt numberOfLines={1} style={s.title}>{`${student.firstName} ${student.lastName}`.trim()}</Txt>
-            {student.className ? <Txt style={{ fontSize: 14, color: th.ink2 }}>{`${t.klass} ${student.className}`}</Txt> : null}
-          </View>
-        </Card>
-      ) : null}
+      <Card style={{ marginHorizontal: 16, marginTop: 14, paddingHorizontal: 14 }}>
+        {kids.map((kid, index) => {
+          const on = kid.username === username;
+          return (
+            <Pressable key={kid.username} onPress={() => void switchKid(kid.username)} style={{ height: 72, flexDirection: 'row', alignItems: 'center', gap: 13, borderTopWidth: index ? 1 : 0, borderTopColor: th.line }}>
+              <Pressable
+                hitSlop={8} accessibilityLabel={t.changePhoto}
+                onPress={() => (kid.photo ? Alert.alert(kid.name, undefined, [{ text: t.changePhoto, onPress: () => change(kid.username) }, { text: t.removePhoto, style: 'destructive', onPress: () => setPhoto(kid.username, undefined) }, { text: t.cancel, style: 'cancel' }]) : change(kid.username))}
+              >
+                <KidPhoto kid={kid} size={50} />
+                <View style={{ position: 'absolute', right: -3, bottom: -3, width: 22, height: 22, borderRadius: 11, backgroundColor: th.solid, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="camera-outline" size={13} color={th.ink2} />
+                </View>
+              </Pressable>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt numberOfLines={1} style={s.title}>{on && student ? `${student.firstName} ${student.lastName}`.trim() : kid.name}</Txt>
+                <Txt numberOfLines={1} style={{ fontSize: 14, color: th.ink2 }}>{on && student?.className ? `${t.klass} ${student.className}` : kid.username}</Txt>
+              </View>
+              {on && kids.length > 1 ? <Ionicons name="checkmark-circle" size={22} color={th.accent} /> : null}
+            </Pressable>
+          );
+        })}
+        <Pressable onPress={() => setAdding(true)} style={{ height: 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: kids.length ? 1 : 0, borderTopColor: th.line }}>
+          <Ionicons name="add-circle-outline" size={22} color={th.accent} />
+          <Txt style={{ fontSize: 16, fontWeight: '700', color: th.accent }}>{t.addChild}</Txt>
+        </Pressable>
+      </Card>
       <SettingsContent />
     </Body>
   );
@@ -51,7 +76,6 @@ export function AttendanceScreen() {
   return (
     <Body>
       <BackBar />
-      <Head title={t.attendance} />
       <Seg options={[`${t.semester} 1`, `${t.semester} 2`]} value={semester} onChange={setSemester} />
       <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: 16, marginTop: 14 }}>
         {stat(rows.filter((a) => isAbsence(a.type)).length, t.absences)}
@@ -81,7 +105,6 @@ export function NoticesScreen() {
   return (
     <Body>
       <BackBar />
-      <Head title={t.notices} />
       <View style={s.list}>
         {notices.length === 0 ? <Txt style={{ color: th.ink2, margin: 6 }}>{t.noNotices}</Txt> : null}
         {notices.map((n) => (
@@ -143,15 +166,5 @@ function SettingsContent() {
         </Pressable>
       </Card>
     </>
-  );
-}
-
-export function SettingsScreen() {
-  return (
-    <Body>
-      <BackBar />
-      <Head title={t.settings} />
-      <SettingsContent />
-    </Body>
   );
 }

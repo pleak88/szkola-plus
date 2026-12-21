@@ -3,12 +3,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from './i18n';
 import { Kids } from './Mascot';
-import { useApp } from './store';
+import { useApp, type Kid } from './store';
 import { FONT, useTheme, type Cat } from './theme';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -145,33 +145,15 @@ export function Seg({ options, value, onChange }: { options: string[]; value: nu
   );
 }
 
-export function StudentChip() {
+// The child's photo; until one is chosen, the first letter of the name.
+export function KidPhoto({ kid, name, size }: { kid?: Kid; name?: string; size: number }) {
   const th = useTheme();
-  const { snapshot } = useApp();
-  if (!snapshot) return null;
-  const { firstName, className } = snapshot.student;
+  const box = { width: size, height: size, borderRadius: size / 2 };
+  if (kid?.photo) return <Image source={{ uri: kid.photo }} style={box} />;
   return (
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 5, paddingRight: 13, borderRadius: 20 }}>
-      <LinearGradient colors={th.hero} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}>
-        <Txt style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{firstName.slice(0, 1)}</Txt>
-      </LinearGradient>
-      <Txt style={{ fontSize: 14, fontWeight: '700' }}>{[firstName, className].filter(Boolean).join(' · ')}</Txt>
-    </Card>
-  );
-}
-
-export function Head({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
-  const th = useTheme();
-  return (
-    <View style={{ paddingHorizontal: 20, paddingTop: 4, minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt numberOfLines={1} style={s.h1}>
-          {title}
-        </Txt>
-        {sub ? <Txt style={{ color: th.ink2, fontSize: 14, marginTop: 2 }}>{sub}</Txt> : null}
-      </View>
-      {right}
-    </View>
+    <LinearGradient colors={th.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[box, { alignItems: 'center', justifyContent: 'center' }]}>
+      <Txt style={{ color: '#fff', fontSize: size * 0.43, fontWeight: '700' }}>{(name ?? kid?.name ?? '').slice(0, 1).toUpperCase()}</Txt>
+    </LinearGradient>
   );
 }
 
@@ -181,7 +163,7 @@ export function BackBar({ label }: { label?: string }) {
   return (
     <Pressable onPress={pop} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingLeft: 12, alignSelf: 'flex-start', paddingRight: 20 }}>
       <Ionicons name="chevron-back" size={22} color={th.accent} />
-      <Txt style={{ color: th.accent, fontSize: 16, fontWeight: '700' }}>{label ?? [t.today, t.tabGrades, t.messages, t.settings][tab]}</Txt>
+      <Txt style={{ color: th.accent, fontSize: 16, fontWeight: '700' }}>{label ?? [t.tabHome, t.tabGrades, t.messages, t.tabTasks, t.settings][tab]}</Txt>
     </Pressable>
   );
 }
@@ -370,11 +352,14 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   );
 }
 
-const TABS: { icon: IconName; label: string }[] = [
+// Messages sit in the middle and are a little larger: the section opened
+// most often after the plan.
+const TABS: { icon: IconName | null; label: string }[] = [
   { icon: 'home-outline', label: t.tabHome },
-  { icon: 'star-outline', label: t.tabGrades },
+  { icon: null, label: t.tabGrades },
   { icon: 'mail-outline', label: t.tabMessages },
-  { icon: 'settings-outline', label: t.settings },
+  { icon: 'checkbox-outline', label: t.tabTasks },
+  { icon: 'options-outline', label: t.settings },
 ];
 
 export function TabBar() {
@@ -392,15 +377,26 @@ export function TabBar() {
       <Glass radius={33} />
       {TABS.map((item, index) => {
         const on = index === tab;
+        const main = index === 2;
+        const color = on || main ? th.accent : th.ink2;
         return (
-          <Pressable key={item.label} onPress={() => setTab(index)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 27, backgroundColor: on ? th.accentSoft : 'transparent' }}>
-            <Ionicons name={item.icon} size={23} color={on ? th.accent : th.ink2} />
-            <Txt style={{ fontSize: 11, fontWeight: '600', color: on ? th.accent : th.ink2 }}>{item.label}</Txt>
-            {index === 2 && unread > 0 ? (
-              <View style={{ position: 'absolute', top: 5, left: '50%', marginLeft: 6, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: th.cat.t.fg, alignItems: 'center', justifyContent: 'center' }}>
-                <Txt style={{ color: '#fff', fontSize: 11, fontWeight: '800', lineHeight: 14 }}>{unread}</Txt>
-              </View>
-            ) : null}
+          <Pressable key={item.label} onPress={() => setTab(index)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: main ? 1.25 : 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 27, backgroundColor: on ? th.accentSoft : 'transparent' }}>
+            <View>
+              {item.icon ? (
+                <Ionicons name={item.icon} size={main ? 29 : 22} color={color} />
+              ) : (
+                // A grade in its tile, as grades look everywhere in the app.
+                <View style={{ width: 21, height: 21, marginVertical: 0.5, borderRadius: 6, borderWidth: 1.8, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
+                  <Txt style={{ fontSize: 12, lineHeight: 15, fontWeight: '800', color }}>5</Txt>
+                </View>
+              )}
+              {main && unread > 0 ? (
+                <View style={{ position: 'absolute', top: -4, right: -9, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: th.amber[1], alignItems: 'center', justifyContent: 'center' }}>
+                  <Txt style={{ color: th.amberInk, fontSize: 11, fontWeight: '800', lineHeight: 14 }}>{unread}</Txt>
+                </View>
+              ) : null}
+            </View>
+            <Txt numberOfLines={1} style={{ fontSize: main ? 11 : 10, fontWeight: main ? '800' : '600', color: on ? th.accent : main ? th.ink : th.ink2 }}>{item.label}</Txt>
           </Pressable>
         );
       })}

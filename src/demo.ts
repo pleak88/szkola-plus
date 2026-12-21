@@ -20,11 +20,17 @@ const g = (subject: string, values: string, category = 'Sprawdzian', weight = 3)
   }));
 
 const l = (no: number, from: string, to: string, subject: string, room: string, extra: Partial<Lesson> = {}): Lesson => ({
-  no, from, to, subject, teacher: 'Anna Wrona', room, canceled: false, substitution: false, note: '', ...extra,
+  no, from, to, subject, teacher: 'Anna Wrona', room, canceled: false, substitution: false, note: '', was: '', ...extra,
 });
+// Seven lessons laid around the present moment, so the preview always has
+// a lesson going on: the third one started 20 minutes ago.
+const base = Math.max(0, Math.min(now.getHours() * 60 + now.getMinutes() - 130, 24 * 60 - 7 * 55));
+const at = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const slot = (i: number, subject: string, room: string, extra: Partial<Lesson> = {}) => l(i + 1, at(base + i * 55), at(base + i * 55 + 45), subject, room, extra);
 const school = [
-  l(1, '08:00', '08:45', 'Matematyka', '12'), l(2, '08:55', '09:40', 'Język polski', '7'), l(3, '09:50', '10:35', 'Historia', '14'),
-  l(4, '23:40', '23:59', 'Geografia', '21'), l(5, '12:45', '13:30', 'Biologia', '9', { substitution: true }), l(6, '13:40', '14:25', 'Wychowanie fizyczne', '', { canceled: true }),
+  slot(0, 'Matematyka', '12'), slot(1, 'Język polski', '7'), slot(2, 'Przyroda', '21'),
+  slot(3, 'Wychowanie fizyczne', 'gimn.', { substitution: true, was: 'Historia', note: 'Zastępstwo za p. Dąbrowskiego' }), slot(4, 'Język angielski', '9'),
+  slot(5, 'Muzyka', '3', { canceled: true }), slot(6, 'Informatyka', '15'),
 ];
 const week = monday(now);
 const timetable: Snapshot['timetable'] = {};
@@ -52,6 +58,7 @@ const snapshot = (): Snapshot => ({
   ],
   timetable,
   events: [
+    { id: 3, date: today, timeFrom: '', subject: 'Język angielski', category: 'Sprawdzian', content: 'Unit 4: czasy przeszłe, słownictwo ze stron 52–58.' },
     { id: 1, date: day(3), timeFrom: '08:55', subject: 'Język angielski', category: 'Sprawdzian', content: 'Unit 4' },
     { id: 2, date: day(6), timeFrom: '', subject: 'Geografia', category: 'Kartkówka', content: 'Mapa Europy' },
   ],

@@ -8,7 +8,7 @@ import { iso } from '../librus/api';
 import { average, isBadGrade, summaryGrade, type Grade } from '../librus/parse';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
-import { Body, Card, Center, Chevron, Head, Seg, Sheet, StudentChip, Txt, tapped } from '../ui';
+import { Body, Card, Center, Chevron, Seg, Sheet, Txt, tapped } from '../ui';
 
 function Chip({ grade, fresh, big }: { grade: Grade; fresh: boolean; big?: boolean }) {
   const th = useTheme();
@@ -54,7 +54,6 @@ export function Grades() {
       swipe={{ value: semester, count: 2, onChange: setSemester }}
       head={
         <>
-        <Head title={t.tabGrades} right={<StudentChip />} />
         <Seg options={[`${t.semester} 1`, `${t.semester} 2`]} value={semester} onChange={setSemester} />
         </>
       }

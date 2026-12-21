@@ -14,7 +14,7 @@ import { MESSAGE_MAX_TEXT, MESSAGE_MAX_TOPIC, replyTopic, type FullMessage, type
 import { KidsLoader } from '../Mascot';
 import { useApp, type Route } from '../store';
 import { FONT, useTheme, type Cat } from '../theme';
-import { BackBar, Body, Btn, Card, Center, Head, Seg, StudentChip, Tile, Txt, s } from '../ui';
+import { BackBar, Body, Btn, Card, Center, Seg, Tile, Txt, s } from '../ui';
 
 const BOXES: Mailbox[] = ['inbox', 'outbox', 'archive/inbox'];
 const CATS: Cat[] = ['m', 'g', 'p', 'o', 'h', 't'];
@@ -64,7 +64,6 @@ export function Messages() {
   if (snapshot && pending && messagesStopped) {
     return (
       <Body>
-        <Head title={t.messages} right={<StudentChip />} />
         <Center cat="t" icon="cloud-offline-outline" title={t.messagesFailed} text={`${t.messagesFailedText}\n${snapshot.messages.issue?.text ?? ''}`}>
           <Btn ghost label={t.retry} onPress={retryMessages} />
         </Center>
@@ -75,7 +74,6 @@ export function Messages() {
   if (!snapshot || pending) {
     return (
       <Body refreshable={false}>
-        <Head title={t.messages} right={<StudentChip />} />
         <KidsLoader title={t.loadingMessages} text={t.loadingWait} />
         <Txt style={{ marginTop: 10, fontSize: 11, color: th.ink3, textAlign: 'center' }}>{snapshot?.messages.issue?.text ?? ''}</Txt>
       </Body>
@@ -91,7 +89,6 @@ export function Messages() {
         swipe={{ value: box, count: 3, onChange: setBox }}
         head={
           <>
-          <Head title={t.messages} right={<StudentChip />} />
           <Seg options={[unread ? `${t.inbox} · ${unread}` : t.inbox, t.outbox, t.archive]} value={box} onChange={setBox} />
           </>
         }
