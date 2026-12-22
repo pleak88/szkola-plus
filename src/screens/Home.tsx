@@ -66,7 +66,7 @@ export function Home() {
   const missed = snapshot.attendances.filter((a) => !a.presence && a.semester === semester && unexcused(a.type)).length;
 
   // What is left for the plan between the two rows above it and the tab bar.
-  const room = height - (insets.top + 6) - 40 - 10 - 56 - 10 - (insets.bottom + 110) - (problem ? 50 : 0);
+  const room = height - (insets.top + 6) - 40 - 10 - 56 - 10 - (insets.bottom + 78) - (problem ? 50 : 0);
   const rowH = Math.max(48, Math.min(66, Math.floor((room - (m.kind === 'break' ? 26 + GAP : 0)) / Math.max(lessons.length, 1)) - GAP));
 
   const d0 = day(days[0]);
@@ -281,7 +281,8 @@ function Ring({ color, part }: { color: string; part: number }) {
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 18, borderWidth: 2, borderColor: color, opacity: glow }]}>
       <View style={{ flex: 1, borderRadius: 16, overflow: 'hidden' }}>
-        <View style={{ position: 'absolute', top: 0, bottom: 0, left: `${(part * 100).toFixed(1)}%` as `${number}%`, width: 2, marginLeft: -2, backgroundColor: color }} />
+        {/* Over the fill a faint line would still read as a line, so this one goes out completely. */}
+        <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, left: `${(part * 100).toFixed(1)}%` as `${number}%`, width: 2, marginLeft: -2, backgroundColor: color, opacity: glow.interpolate({ inputRange: [0.3, 1], outputRange: [0, 1] }) }} />
       </View>
     </Animated.View>
   );

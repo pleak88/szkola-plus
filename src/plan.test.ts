@@ -42,6 +42,6 @@ test('the last bell of a day skips canceled lessons and empty days', () => {
 });
 
 test('only unexcused absences and late arrivals count', () => {
-  const types = ['Nieobecność', 'Nieobecność nieusprawiedliwiona', 'Spóźnienie', 'Nieobecność usprawiedliwiona', 'Zwolnienie', 'Obecność'];
-  assert.deepEqual(types.map(unexcused), [true, true, true, false, false, false]);
+  const types = ['Nieobecność', 'Nieobecność nieusprawiedliwiona', 'Nieobecność nieuspr.', 'Spóźnienie', 'Nieobecność usprawiedliwiona', 'Nieobecność uspr.', 'nieobecność us', 'Zwolnienie', 'Obecność'];
+  assert.deepEqual(types.map(unexcused), [true, true, true, true, false, false, false, false, false]);
 });

@@ -47,7 +47,9 @@ export function lastBells(timetable: Record<string, Lesson[]>): { date: string; 
 // What a parent should look into: a lesson missed without an excuse, or
 // coming late. "Nieobecność usprawiedliwiona" and "Zwolnienie" are settled.
 export function unexcused(type: string): boolean {
-  return /sp[oó][zź]n/i.test(type) || (/nieobecno/i.test(type) && !/(?<!nie)usprawiedliw/i.test(type));
+  // Schools shorten the name as they like: "usprawiedliwiona", "uspr.", "us".
+  const excused = /uspr|\bus\b/i.test(type.replace(/nie\s*uspr/gi, ''));
+  return /sp[oó][zź]n/i.test(type) || (/nieobecno|^nb\b/i.test(type) && !excused);
 }
 
 // The test announced for this lesson, if any.
