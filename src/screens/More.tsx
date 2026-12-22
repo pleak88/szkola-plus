@@ -3,13 +3,13 @@ import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
 import { Alert, LayoutAnimation, Pressable, View } from 'react-native';
 
-import { clock, parseDate, shortDate, when } from '../dates';
+import { parseDate, shortDate, when } from '../dates';
 import { t } from '../i18n';
 import { iso } from '../librus/api';
 import { useApp } from '../store';
 import { Avatar } from './Messages';
 import { useTheme } from '../theme';
-import { BackBar, Body, Card, Chevron, KidPhoto, Label, Pill, Row, Seg, Tag, Txt, s } from '../ui';
+import { BackBar, Body, Card, Chevron, KidPhoto, Label, Pill, Row, Seg, Sheet, Tag, Txt, s } from '../ui';
 
 // A square, small picture: it is kept with the app's own data.
 // ponytail: stored as a data URI in AsyncStorage; a file on disk if pictures ever get large.
@@ -112,7 +112,7 @@ export function NoticesScreen() {
               LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
               setOpen(open === n.id ? null : n.id);
               if (!n.wasRead) markNoticeRead(n.id);
-            }} style={{ paddingVertical: 12, paddingHorizontal: 14 }}>
+            }} style={{ paddingVertical: 6, paddingHorizontal: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Avatar bell name={n.author || n.subject} />
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -134,15 +134,14 @@ export function NoticesScreen() {
 
 function SettingsContent() {
   const th = useTheme();
-  const { snapshot, username, signOut, notifications, homeAlert, setHomeAlert } = useApp();
+  const { username, signOut, notifications, homeAlert, setHomeAlert } = useApp();
   const row = (label: string, value: string, first = false) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52, borderTopWidth: first ? 0 : 1, borderTopColor: th.line }}>
       <Txt style={{ fontSize: 16, fontWeight: '600' }}>{label}</Txt>
       <Txt style={{ fontSize: 16, color: th.ink2 }}>{value}</Txt>
     </View>
   );
-  const aheadLabel = (ahead: number) => (ahead ? `${ahead} ${t.homeAlertAhead}` : t.homeAlertOff);
-  const synced = snapshot ? `${when(iso(new Date(snapshot.fetchedAt)))}, ${clock(new Date(snapshot.fetchedAt))}` : t.never;
+  const [choosing, setChoosing] = useState(false);
   const box = { marginHorizontal: 16, paddingHorizontal: 16 };
   return (
     <>
@@ -151,17 +150,31 @@ function SettingsContent() {
         {row(t.themeRow, t.themeSystem, true)}
         {row(t.language, t.polish)}
       </Card>
-      <Label>{t.data}</Label>
-      <Card style={box}>
-        {row(t.lastSync, synced, true)}
-        {notifications === null ? null : row(t.notifications, notifications ? t.notifOn : t.notifOff)}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => Alert.alert(t.homeAlert, t.homeAlertAsk, [...[0, 15, 30].map((ahead) => ({ text: aheadLabel(ahead), onPress: () => setHomeAlert(ahead) })), { text: t.cancel, style: 'cancel' as const }])}
-        >
-          {row(t.homeAlert, aheadLabel(homeAlert))}
-        </Pressable>
+      <Label>{t.notifications}</Label>
+      <Card onPress={() => setChoosing(true)} style={[box, { height: 52, flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+        <Txt numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: '600' }}>{t.homeAlert}</Txt>
+        <Txt style={{ fontSize: 16, color: th.ink2 }}>{homeAlert ? `${homeAlert} ${t.min}` : t.homeAlertOffShort}</Txt>
+        <Chevron />
       </Card>
+      <Sheet visible={choosing} onClose={() => setChoosing(false)}>
+        <View style={{ paddingHorizontal: 22 }}>
+        <Txt style={{ fontSize: 20, fontWeight: '700', marginBottom: 6 }}>{t.homeAlert}</Txt>
+        {[0, 15, 30].map((ahead, index) => (
+          <Pressable
+            key={ahead} accessibilityRole="radio" accessibilityState={{ selected: homeAlert === ahead }}
+            onPress={() => {
+              setHomeAlert(ahead);
+              setChoosing(false);
+            }}
+            style={{ height: 52, flexDirection: 'row', alignItems: 'center', borderTopWidth: index ? 1 : 0, borderTopColor: th.line }}
+          >
+            <Txt style={{ flex: 1, fontSize: 16, fontWeight: homeAlert === ahead ? '700' : '500' }}>{ahead ? `${ahead} ${t.homeAlertAhead}` : t.homeAlertOff}</Txt>
+            {homeAlert === ahead ? <Ionicons name="checkmark" size={22} color={th.accent} /> : null}
+          </Pressable>
+        ))}
+        {notifications === false ? <Txt style={{ marginTop: 10, fontSize: 13, lineHeight: 18, color: th.ink3 }}>{t.notifOff}</Txt> : null}
+        </View>
+      </Sheet>
       <Label>{t.account}</Label>
       <Card style={box}>
         {row(t.loginUser, username, true)}

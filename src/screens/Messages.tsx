@@ -105,7 +105,7 @@ export function Messages() {
               const who = box === 1 ? m.receiver || m.sender : m.sender;
               const bold = box === 0 && !m.read;
               return (
-                <Card key={m.id} onPress={() => push({ name: 'message', mailbox: BOXES[box], item: m })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 84, paddingHorizontal: 14, paddingVertical: 10 }}>
+                <Card key={m.id} onPress={() => push({ name: 'message', mailbox: BOXES[box], item: m })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 6 }}>
                   <Avatar name={who} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt numberOfLines={1} style={{ fontSize: 16, fontWeight: bold ? '700' : '500' }}>{who}</Txt>

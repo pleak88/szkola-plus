@@ -103,7 +103,7 @@ export function Tag({ cat, children }: { cat: Cat; children: React.ReactNode }) 
 export function Row(props: { cat: Cat; icon: IconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; height?: number; wrap?: boolean }) {
   const th = useTheme();
   return (
-    <Card onPress={props.onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: props.height ?? 72, paddingLeft: 14, paddingRight: 16, paddingVertical: 10 }}>
+    <Card onPress={props.onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: props.height ?? 56, paddingLeft: 14, paddingRight: 16, paddingVertical: 6 }}>
       <Tile cat={props.cat} icon={props.icon} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt numberOfLines={props.wrap ? undefined : 1} style={s.title}>
@@ -436,5 +436,6 @@ export function TabBar() {
 export const s = StyleSheet.create({
   h1: { fontSize: 30, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6 } as TextStyle,
   title: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 } as TextStyle,
-  list: { marginHorizontal: 16, marginTop: 14, gap: 10 } as ViewStyle,
+  // The spacing of the lesson cards on the first screen, for every list.
+  list: { marginHorizontal: 16, marginTop: 14, gap: 8 } as ViewStyle,
 });

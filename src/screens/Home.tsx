@@ -67,7 +67,9 @@ export function Home() {
 
   // What is left for the plan between the two rows above it and the tab bar.
   const room = height - (insets.top + 6) - 40 - 10 - 56 - 10 - (insets.bottom + 78) - (problem ? 50 : 0);
-  const rowH = Math.max(48, Math.min(66, Math.floor((room - (m.kind === 'break' ? 26 + GAP : 0)) / Math.max(lessons.length, 1)) - GAP));
+  // 56 is what fits eight lessons and a break without scrolling; days with
+  // fewer lessons keep the same card.
+  const rowH = Math.max(48, Math.min(56, Math.floor((room - (m.kind === 'break' ? 26 + GAP : 0)) / Math.max(lessons.length, 1)) - GAP));
 
   const d0 = day(days[0]);
   const d4 = day(days[4]);
@@ -415,7 +417,12 @@ function WeekTable({ days, timetable, events, today, room, onDay }: { days: stri
             </View>
           );
         })}
-        {numbers.length === 0 ? <Txt style={{ color: th.ink2, margin: 10 }}>{t.noLessonsDay}</Txt> : null}
+        {numbers.length === 0 ? (
+          // The same sign as on a day without lessons, only inside the calendar.
+          <View style={{ marginTop: -50, paddingBottom: 40 }}>
+            <Center cat="p" icon="calendar-outline" title={t.noLessonsTitle} text={t.noLessonsWeek} />
+          </View>
+        ) : null}
       </Card>
       <View style={{ marginHorizontal: 22, marginTop: 10 }}>
         {listed.map(({ d, l, cat, text }, index) => (
