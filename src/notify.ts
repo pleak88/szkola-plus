@@ -14,24 +14,30 @@ import { changes } from './changes';
 import { t } from './i18n';
 import { loadSnapshot, type Snapshot } from './librus/api';
 import { setCredentials } from './librus/http';
+import { lastBells } from './plan';
 
 export const CREDENTIALS_KEY = 'librus.credentials';
 export const SNAPSHOT_KEY = 'snapshot.v1';
 const TASK = 'szkola-plus-check';
 const MIN_INTERVAL_MINUTES = 15;
+const HOME_KEY = 'homeAlert.v1';
+const HOME_AHEAD_MINUTES = 15;
 const native = Platform.OS === 'ios' && process.env.EXPO_PUBLIC_DEMO !== '1';
 
 if (native) {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    handleNotification: async (n) => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: n.request.identifier.startsWith('home:'), shouldSetBadge: false }),
   });
 
   TaskManager.defineTask(TASK, async () => {
     try {
       const [stored, cached] = await Promise.all([SecureStore.getItemAsync(CREDENTIALS_KEY), AsyncStorage.getItem(SNAPSHOT_KEY)]);
       if (!stored || !cached) return BackgroundTask.BackgroundTaskResult.Success;
-      setCredentials(JSON.parse(stored) as { username: string; password: string });
+      const who = JSON.parse(stored) as { username: string; password: string };
+      setCredentials(who);
       const next = await loadSnapshot();
+      // The plan may have changed since the app was last open.
+      await planHome(next, who.username);
       const titles = { grade: t.notifGrade, message: t.notifMessage, notice: t.notifNotice, event: t.notifEvent };
       for (const change of changes(JSON.parse(cached) as Snapshot, next, titles)) {
         await Notifications.scheduleNotificationAsync({ content: { title: change.title, body: change.body }, trigger: null });
@@ -64,11 +70,59 @@ export async function enableNotifications(): Promise<boolean | null> {
 export async function disableNotifications(): Promise<void> {
   if (!native) return;
   try {
+    await clearHome('home:');
     await BackgroundTask.unregisterTaskAsync(TASK);
     await Notifications.setBadgeCountAsync(0);
   } catch {
     // Nothing was registered.
   }
+}
+
+// "Lessons end in 15 minutes": the phone itself shows these at the set
+// time, so they come even when the app is closed. They are laid out anew
+// from every fresh plan, for as many days as the plan covers (three weeks).
+// ponytail: a plan changed while the app stays closed reaches them only
+// through the background check, which iOS runs when it pleases.
+export async function homeAlertOn(): Promise<boolean> {
+  return (await AsyncStorage.getItem(HOME_KEY)) !== '0';
+}
+
+async function clearHome(prefix: string): Promise<void> {
+  if (!native) return;
+  const planned = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(planned.filter((n) => n.identifier.startsWith(prefix)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+}
+
+export async function planHome(snapshot: Snapshot, username: string): Promise<void> {
+  if (!native || !username) return;
+  try {
+    await clearHome(`home:${username}:`);
+    if (!(await homeAlertOn())) return;
+    for (const bell of lastBells(snapshot.timetable)) {
+      const [y, m, d] = bell.date.split('-').map(Number);
+      const [h, min] = bell.to.split(':').map(Number);
+      const at = new Date(y, m - 1, d, h, min - HOME_AHEAD_MINUTES);
+      if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) continue;
+      await Notifications.scheduleNotificationAsync({
+        identifier: `home:${username}:${bell.date}`,
+        content: { title: `${snapshot.student.firstName} ${t.homeSoonBody}`, body: t.homeSoon, sound: true },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+      });
+    }
+  } catch {
+    // No permission, or nothing to plan from.
+  }
+}
+
+// Removes one child's reminders: the child was taken off this phone.
+export async function forgetHome(username: string): Promise<void> {
+  await clearHome(`home:${username}:`).catch(() => undefined);
+}
+
+export async function setHomeAlert(on: boolean, snapshot: Snapshot | null, username: string): Promise<void> {
+  await AsyncStorage.setItem(HOME_KEY, on ? '1' : '0');
+  if (!on) await clearHome('home:').catch(() => undefined);
+  else if (snapshot) await planHome(snapshot, username);
 }
 
 export function setBadge(count: number): void {

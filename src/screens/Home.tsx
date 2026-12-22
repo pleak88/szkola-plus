@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,12 +8,13 @@ import { t } from '../i18n';
 import { iso, monday } from '../librus/api';
 import { isBadGrade, type Grade, type Lesson, type SchoolEvent } from '../librus/parse';
 import { KidsLoader } from '../Mascot';
-import { abbr, gradesFor, look, moment, openDay, testFor, type Moment } from '../plan';
+import { abbr, gradesFor, look, moment, openDay, testFor, type Moment, unexcused } from '../plan';
+import { Drawn, isDrawn } from '../icons';
 import { useApp } from '../store';
 import { useTheme, type Cat } from '../theme';
 import { Body, Card, Center, GLASS, Glass, KidPhoto, Sheet, Txt, type IconName } from '../ui';
 
-const GAP = 6;
+const GAP = 8;
 const hm = (value: string) => value.replace(/^0/, '');
 const span = (l: Lesson) => `${hm(l.from)}–${hm(l.to)}`;
 const day = (value: string) => parseDate(value) as Date;
@@ -63,11 +63,11 @@ export function Home() {
   const unread = snapshot.notices.filter((n) => !n.wasRead).length;
   const semester = snapshot.student.endFirstSemester && today > snapshot.student.endFirstSemester ? 2 : 1;
   const todo = snapshot.assignments.filter((a) => a.dueDate >= today).length + snapshot.events.filter((e) => e.date >= today).length;
-  const missed = snapshot.attendances.filter((a) => !a.presence && a.semester === semester).length;
+  const missed = snapshot.attendances.filter((a) => !a.presence && a.semester === semester && unexcused(a.type)).length;
 
   // What is left for the plan between the two rows above it and the tab bar.
   const room = height - (insets.top + 6) - 40 - 10 - 56 - 10 - (insets.bottom + 110) - (problem ? 50 : 0);
-  const rowH = Math.max(46, Math.min(62, Math.floor((room - (m.kind === 'break' ? 26 + GAP : 0)) / Math.max(lessons.length, 1)) - GAP));
+  const rowH = Math.max(48, Math.min(66, Math.floor((room - (m.kind === 'break' ? 26 + GAP : 0)) / Math.max(lessons.length, 1)) - GAP));
 
   const d0 = day(days[0]);
   const d4 = day(days[4]);
@@ -89,7 +89,9 @@ export function Home() {
           ))}
         </View>
       ) : icon === 'notebook' ? (
-        <MaterialCommunityIcons name="notebook-edit-outline" size={20} color={th.ink} accessibilityLabel={label} />
+        <View accessibilityLabel={label}>
+          <Drawn name="notebook" size={19} color={th.ink} />
+        </View>
       ) : (
         <Ionicons name={icon} size={19} color={th.ink} accessibilityLabel={label} />
       )}
@@ -198,17 +200,7 @@ function SubjectIcon({ subject, size, color }: { subject: string; size: number; 
   const th = useTheme();
   const lk = look(subject);
   const ink = color ?? th.cat[lk.cat].fg;
-  if (lk.icon === 'volleyball') return <MaterialCommunityIcons name="volleyball" size={size} color={ink} />;
-  if (lk.icon === 'cross') {
-    const line = Math.max(1.5, size / 9);
-    const bar = { position: 'absolute' as const, borderRadius: line / 2, backgroundColor: ink };
-    return (
-      <View style={{ width: size, height: size }}>
-        <View style={[bar, { left: (size - line) / 2, top: size * 0.08, width: line, height: size * 0.84 }]} />
-        <View style={[bar, { left: size * 0.22, top: size * 0.32, width: size * 0.56, height: line }]} />
-      </View>
-    );
-  }
+  if (isDrawn(lk.icon)) return <Drawn name={lk.icon} size={size} color={ink} />;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Ionicons name={lk.icon as IconName} size={size} color={ink} style={{ position: 'absolute' }} />
@@ -266,7 +258,9 @@ function GradeTile({ grade, size }: { grade: Grade; size: number }) {
 }
 
 // The outline of the running lesson breathes: it glows up and fades again.
-function Ring({ color }: { color: string }) {
+// The outline of the lesson going on, with the line that closes its filled
+// part: one shape, breathing as one.
+function Ring({ color, part }: { color: string; part: number }) {
   const glow = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | null = null;
@@ -284,7 +278,13 @@ function Ring({ color }: { color: string }) {
       loop?.stop();
     };
   }, [glow]);
-  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 18, borderWidth: 2, borderColor: color, opacity: glow }]} />;
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 18, borderWidth: 2, borderColor: color, opacity: glow }]}>
+      <View style={{ flex: 1, borderRadius: 16, overflow: 'hidden' }}>
+        <View style={{ position: 'absolute', top: 0, bottom: 0, left: `${(part * 100).toFixed(1)}%` as `${number}%`, width: 2, marginLeft: -2, backgroundColor: color }} />
+      </View>
+    </Animated.View>
+  );
 }
 
 function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Lesson; h: number; live: Extract<Moment, { kind: 'lesson' }> | null; dim: boolean; test?: SchoolEvent; grades: Grade[]; onPress: () => void }) {
@@ -327,9 +327,9 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
       {live ? (
         <>
           <View pointerEvents="none" style={{ position: 'absolute', left: 2, top: 2, right: 2, bottom: 2, borderRadius: 16, overflow: 'hidden' }}>
-            <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(live.part * 100).toFixed(1)}%` as `${number}%`, backgroundColor: `${tone.fg}55`, borderRightWidth: 1.5, borderRightColor: tone.fg }} />
+            <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(live.part * 100).toFixed(1)}%` as `${number}%`, backgroundColor: `${tone.fg}55` }} />
           </View>
-          <Ring color={tone.fg} />
+          <Ring color={tone.fg} part={live.part} />
         </>
       ) : null}
       {inner}
@@ -341,11 +341,12 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
 function BreakRow({ m }: { m: Extract<Moment, { kind: 'break' }> }) {
   const th = useTheme();
   return (
-    <View style={{ height: 26, borderRadius: 13, overflow: 'hidden', backgroundColor: th.track, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 12 }}>
+    <View style={{ height: 26, borderRadius: 13, overflow: 'hidden', backgroundColor: GLASS ? 'transparent' : th.track, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 12 }}>
+      <Glass radius={13} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(m.part * 100).toFixed(1)}%` as `${number}%`, backgroundColor: th.accentSoft }} />
-      {/* As wide as a subject icon, so the cup stands on the same axis. */}
+      {/* As wide as a subject icon, so the clock stands on the same axis. */}
       <View style={{ width: 32, alignItems: 'center' }}>
-        <Ionicons name="cafe-outline" size={15} color={th.accent} />
+        <Ionicons name="time-outline" size={16} color={th.accent} />
       </View>
       <Txt style={{ flex: 1, fontSize: 12, fontWeight: '800', color: th.accent }}>{m.first ? t.beforeLessons : t.breakNow}</Txt>
       <Txt style={{ fontSize: 12, fontWeight: '700' }}>{`${m.left} ${t.min} ${t.toLesson}`}</Txt>

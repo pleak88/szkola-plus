@@ -162,6 +162,10 @@ const pl = {
   notifMessage: 'Nowa wiadomość',
   notifNotice: 'Nowe ogłoszenie',
   notifEvent: 'Nowy sprawdzian lub wydarzenie',
+  homeAlert: 'Koniec lekcji',
+  homeAlertHint: '15 min przed ostatnim dzwonkiem',
+  homeSoon: 'Koniec lekcji za 15 min',
+  homeSoonBody: 'wkrótce wróci do domu',
 };
 
 export const t = pl;

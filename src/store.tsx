@@ -9,7 +9,7 @@ import { backend, DEMO } from './backend';
 import type { Mailbox, Snapshot } from './librus/api';
 import { LibrusError, type ErrorKind } from './librus/http';
 import type { FullMessage, MessageItem } from './librus/parse';
-import { CREDENTIALS_KEY, SNAPSHOT_KEY, disableNotifications, enableNotifications, setBadge } from './notify';
+import { CREDENTIALS_KEY, SNAPSHOT_KEY, disableNotifications, enableNotifications, forgetHome, homeAlertOn, planHome, setBadge, setHomeAlert as saveHomeAlert } from './notify';
 
 const SEEN_KEY = 'seenGrades.v1';
 // Every child is a Synergia login of its own. All of them are kept in the
@@ -51,6 +51,9 @@ interface AppValue {
   seenGrades: Set<number>;
   // null: not known yet, or no notifications on this platform.
   notifications: boolean | null;
+  // The reminder 15 minutes before the last lesson ends.
+  homeAlert: boolean;
+  setHomeAlert: (on: boolean) => void;
   tab: number;
   stack: Route[];
   // null on success; `detail` is a technical line without any credentials.
@@ -105,6 +108,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [problemDetail, setProblemDetail] = useState('');
   const [seenGrades, setSeenGrades] = useState<Set<number>>(new Set());
   const [notifications, setNotifications] = useState<boolean | null>(null);
+  const [homeAlert, setHomeAlertState] = useState(true);
+  useEffect(() => {
+    void homeAlertOn().then(setHomeAlertState);
+  }, []);
   const [tab, setTabState] = useState(0);
   const [stack, setStack] = useState<Route[]>([]);
   const busy = useRef(false);
@@ -126,6 +133,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setMessageTries(0);
       setProblem(null);
       setBadge(fresh.messages.unread);
+      void planHome(fresh, who);
       setSeenGrades((seen) => {
         if (!welcome.current) return seen;
         welcome.current = false;
@@ -184,7 +192,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   useEffect(() => {
-    if (phase === 'ready') void enableNotifications().then(setNotifications);
+    // Permission may have just been given: lay the reminders out again.
+    if (phase === 'ready') void enableNotifications().then((allowed) => {
+      setNotifications(allowed);
+      if (allowed && snapshotRef.current) void planHome(snapshotRef.current, usernameRef.current);
+    });
   }, [phase]);
 
   // Coming back to the app after a while: load fresh data.
@@ -278,6 +290,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       problemDetail,
       seenGrades,
       notifications,
+      homeAlert,
+      setHomeAlert: (on: boolean) => {
+        setHomeAlertState(on);
+        void saveHomeAlert(on, snapshotRef.current, usernameRef.current);
+      },
       tab,
       stack,
       refresh,
@@ -309,6 +326,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         saveKids(kidsRef.current.filter((k) => k.username !== gone));
         await backend.logout();
         if (!DEMO) await AsyncStorage.removeItem(stash(gone));
+        void forgetHome(gone);
         if (rest.length) {
           await show(rest[0]);
           void refresh();
@@ -362,7 +380,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       push: (route) => setStack((s) => [...s, route]),
       pop: () => setStack((s) => s.slice(0, -1)),
     }),
-    [phase, username, kids, adding, snapshot, loading, problem, problemDetail, seenGrades, notifications, tab, stack, refresh, refreshMessages, messagesStopped, retryMessages],
+    [phase, username, kids, adding, snapshot, loading, problem, problemDetail, seenGrades, notifications, homeAlert, tab, stack, refresh, refreshMessages, messagesStopped, retryMessages],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

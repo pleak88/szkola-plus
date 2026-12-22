@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
-import { Alert, LayoutAnimation, Pressable, View } from 'react-native';
+import { Alert, LayoutAnimation, Pressable, Switch, View } from 'react-native';
 
 import { clock, parseDate, shortDate, when } from '../dates';
 import { t } from '../i18n';
@@ -134,7 +134,7 @@ export function NoticesScreen() {
 
 function SettingsContent() {
   const th = useTheme();
-  const { snapshot, username, signOut, notifications } = useApp();
+  const { snapshot, username, signOut, notifications, homeAlert, setHomeAlert } = useApp();
   const row = (label: string, value: string, first = false) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52, borderTopWidth: first ? 0 : 1, borderTopColor: th.line }}>
       <Txt style={{ fontSize: 16, fontWeight: '600' }}>{label}</Txt>
@@ -154,6 +154,13 @@ function SettingsContent() {
       <Card style={box}>
         {row(t.lastSync, synced, true)}
         {notifications === null ? null : row(t.notifications, notifications ? t.notifOn : t.notifOff)}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 60, borderTopWidth: 1, borderTopColor: th.line }}>
+          <View style={{ flex: 1 }}>
+            <Txt style={{ fontSize: 16, fontWeight: '600' }}>{t.homeAlert}</Txt>
+            <Txt numberOfLines={1} style={{ fontSize: 13, color: th.ink2 }}>{t.homeAlertHint}</Txt>
+          </View>
+          <Switch value={homeAlert} onValueChange={setHomeAlert} trackColor={{ true: th.accent }} accessibilityLabel={t.homeAlert} />
+        </View>
       </Card>
       <Label>{t.account}</Label>
       <Card style={box}>

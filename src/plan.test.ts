@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Lesson } from './librus/parse.ts';
-import { abbr, look, moment, openDay, testFor } from './plan.ts';
+import { abbr, lastBells, look, unexcused, moment, openDay, testFor } from './plan.ts';
 
 const l = (from: string, to: string, subject: string, extra: Partial<Lesson> = {}): Lesson => ({ no: 1, from, to, subject, teacher: '', room: '', canceled: false, substitution: false, note: '', was: '', ...extra });
 const day = [l('08:00', '08:45', 'Matematyka'), l('08:55', '09:40', 'Muzyka', { canceled: true }), l('09:50', '10:35', 'Język polski')];
@@ -31,4 +31,17 @@ test('a test is tied to its lesson; languages share an icon family', () => {
   assert.equal(look('Język angielski').icon.startsWith('chatbubble'), true);
   assert.deepEqual([look('SS-PS').icon, look('ss ps').icon, look('Fizyka').icon], ['volleyball', 'volleyball', 'magnet-outline']);
   assert.deepEqual([abbr('Język angielski'), abbr('Wychowanie fizyczne'), abbr('Matematyka')], ['Angielski', 'WF', 'Matema.']);
+});
+
+test('the last bell of a day skips canceled lessons and empty days', () => {
+  const at = (to: string, canceled = false) => ({ to, canceled }) as Lesson;
+  assert.deepEqual(lastBells({ '2026-12-23': [at('09:35'), at('12:25'), at('13:25', true)], '2026-12-22': [at('14:25'), at('08:45')], '2026-12-24': [at('08:45', true)] }), [
+    { date: '2026-12-22', to: '14:25' },
+    { date: '2026-12-23', to: '12:25' },
+  ]);
+});
+
+test('only unexcused absences and late arrivals count', () => {
+  const types = ['Nieobecność', 'Nieobecność nieusprawiedliwiona', 'Spóźnienie', 'Nieobecność usprawiedliwiona', 'Zwolnienie', 'Obecność'];
+  assert.deepEqual(types.map(unexcused), [true, true, true, false, false, false]);
 });

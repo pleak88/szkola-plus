@@ -36,6 +36,20 @@ export function openDay(timetable: Record<string, Lesson[]>, today: string, time
   return Object.keys(timetable).sort().find((d) => d >= today && timetable[d].some((l) => !l.canceled && (d > today || l.to > time)));
 }
 
+// When each school day is over: the end of its last lesson that takes place.
+export function lastBells(timetable: Record<string, Lesson[]>): { date: string; to: string }[] {
+  return Object.keys(timetable)
+    .sort()
+    .map((date) => ({ date, to: timetable[date].filter((l) => !l.canceled && l.to).map((l) => l.to).sort().pop() ?? '' }))
+    .filter((bell) => bell.to);
+}
+
+// What a parent should look into: a lesson missed without an excuse, or
+// coming late. "Nieobecność usprawiedliwiona" and "Zwolnienie" are settled.
+export function unexcused(type: string): boolean {
+  return /sp[oó][zź]n/i.test(type) || (/nieobecno/i.test(type) && !/(?<!nie)usprawiedliw/i.test(type));
+}
+
 // The test announced for this lesson, if any.
 export function testFor(lesson: Lesson, day: Lesson[], events: SchoolEvent[], date: string): SchoolEvent | undefined {
   return events.find((e) => {
@@ -63,7 +77,7 @@ const LOOKS: [RegExp, Look][] = [
   [/geograf/i, { icon: 'earth-outline', cat: 'p' }],
   [/histori|społecze|wos/i, { icon: 'library-outline', cat: 'h' }],
   // SS-PS is how the school writes its volleyball training. `volleyball`
-  // comes from another icon set than the rest.
+  // and `cross` are not in the icon font: the app draws them itself.
   [/ss[\s-]*ps|siatk/i, { icon: 'volleyball', cat: 't' }],
   [/fizyczn|^wf\b/i, { icon: 'football-outline', cat: 't' }],
   [/muzyk/i, { icon: 'musical-notes-outline', cat: 'h' }],
@@ -72,7 +86,6 @@ const LOOKS: [RegExp, Look][] = [
   [/technik/i, { icon: 'construct-outline', cat: 'g' }],
   [/fizyk/i, { icon: 'magnet-outline', cat: 'm' }],
   [/chemi/i, { icon: 'flask-outline', cat: 'p' }],
-  // Not in the icon font: `cross` is drawn by the screen itself.
   [/religi/i, { icon: 'cross', cat: 't' }],
   [/etyk/i, { icon: 'heart-outline', cat: 't' }],
   [/wychowawcz/i, { icon: 'people-outline', cat: 'h' }],
