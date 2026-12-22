@@ -67,7 +67,7 @@ export function AttendanceScreen() {
   const isLate = (type: string) => /sp[oó][zź]n/i.test(type);
   const isAbsence = (type: string) => /nieobecno/i.test(type);
   const stat = (n: number, label: string) => (
-    <Card style={{ flex: 1, height: 92, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 22 }}>
+    <Card style={{ flex: 1, height: 92, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18 }}>
       <Txt style={{ fontSize: 34, lineHeight: 36, fontWeight: '800', letterSpacing: -1 }}>{n}</Txt>
       <View style={{ flex: 1 }} />
       <Txt numberOfLines={1} style={{ fontSize: 13, color: th.ink2, fontWeight: '600' }}>{label}</Txt>

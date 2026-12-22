@@ -204,7 +204,7 @@ export function MessageView({ route }: { route: Extract<Route, { name: 'message'
           <>
             <Txt selectable style={{ paddingHorizontal: 20, paddingTop: 18, fontSize: 16, lineHeight: 24, fontWeight: '400' }}>{full.content}</Txt>
             {full.attachments.map((a) => (
-              <Card key={a.id} onPress={() => void download(a)} style={{ marginHorizontal: 16, marginTop: 14, paddingHorizontal: 14, height: 62, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Card key={a.id} onPress={() => void download(a)} style={{ marginHorizontal: 16, marginTop: 14, paddingHorizontal: 14, height: 62, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Tile cat="t" icon="attach" size={42} />
                 <Txt numberOfLines={1} style={{ flex: 1, fontWeight: '700' }}>{a.filename}</Txt>
                 {file?.id === a.id && !file.failed ? <ActivityIndicator color={th.accent} /> : <Ionicons name="download-outline" size={20} color={th.accent} />}

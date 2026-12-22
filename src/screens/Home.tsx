@@ -391,7 +391,7 @@ function WeekTable({ days, timetable, events, today, room, onDay }: { days: stri
   const cellH = Math.max(24, Math.min(36, Math.floor((room - 16 - 44 - listed.length * 28 - 10) / Math.max(numbers.length, 1)) - 4));
   return (
     <>
-      <Card style={{ marginHorizontal: 16, marginTop: 10, padding: 8, borderRadius: 20 }}>
+      <Card style={{ marginHorizontal: 16, marginTop: 10, padding: 8, borderRadius: 18 }}>
         <View style={{ flexDirection: 'row', gap: 4, height: 40, marginBottom: 4 }}>
           <View style={{ width: 30 }} />
           {days.map((d) => (

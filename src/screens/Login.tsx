@@ -42,11 +42,11 @@ export function Login() {
         <Txt style={[s.h1, { textAlign: 'center' }]}>{t.appName}</Txt>
         <Txt style={{ color: th.ink2, fontSize: 16, lineHeight: 23, fontWeight: '400', textAlign: 'center', marginTop: 8 }}>{adding ? t.addChildHint : t.loginHint}</Txt>
 
-        <Card style={{ marginTop: 28, height: 60, paddingHorizontal: 20, borderRadius: 22, justifyContent: 'center' }}>
+        <Card style={{ marginTop: 28, height: 60, paddingHorizontal: 20, borderRadius: 18, justifyContent: 'center' }}>
           <Txt style={{ fontSize: 12, color: th.ink2, fontWeight: '600' }}>{t.loginUser}</Txt>
           <TextInput value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} textContentType="username" returnKeyType="next" style={input} />
         </Card>
-        <Card style={{ marginTop: 12, height: 60, paddingHorizontal: 20, borderRadius: 22, justifyContent: 'center' }}>
+        <Card style={{ marginTop: 12, height: 60, paddingHorizontal: 20, borderRadius: 18, justifyContent: 'center' }}>
           <Txt style={{ fontSize: 12, color: th.ink2, fontWeight: '600' }}>{t.loginPassword}</Txt>
           <TextInput value={password} onChangeText={setPassword} secureTextEntry textContentType="password" returnKeyType="go" onSubmitEditing={() => void submit()} style={input} />
         </Card>

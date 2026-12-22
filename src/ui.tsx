@@ -45,18 +45,18 @@ export function Glass({ radius, tint, clear }: { radius: number; tint?: string; 
 export function Card({ style, children, onPress }: { style?: StyleProp<ViewStyle>; children: React.ReactNode; onPress?: () => void }) {
   const th = useTheme();
   const base: ViewStyle = GLASS
-    ? { borderRadius: 26 }
+    ? { borderRadius: 18 }
     : {
         backgroundColor: th.card,
         borderColor: th.edge,
         borderWidth: 1,
-        borderRadius: 26,
+        borderRadius: 18,
         shadowColor: th.shadow,
         shadowOpacity: th.dark ? 0.35 : 0.1,
         shadowRadius: 13,
         shadowOffset: { width: 0, height: 10 },
       };
-  const radius = Number(StyleSheet.flatten([base, style])?.borderRadius ?? 26);
+  const radius = Number(StyleSheet.flatten([base, style])?.borderRadius ?? 18);
   if (!onPress) {
     return (
       <View style={[base, style]}>
