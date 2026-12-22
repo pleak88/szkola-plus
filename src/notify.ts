@@ -21,7 +21,6 @@ export const SNAPSHOT_KEY = 'snapshot.v1';
 const TASK = 'szkola-plus-check';
 const MIN_INTERVAL_MINUTES = 15;
 const HOME_KEY = 'homeAlert.v1';
-const HOME_AHEAD_MINUTES = 15;
 const native = Platform.OS === 'ios' && process.env.EXPO_PUBLIC_DEMO !== '1';
 
 if (native) {
@@ -83,8 +82,10 @@ export async function disableNotifications(): Promise<void> {
 // from every fresh plan, for as many days as the plan covers (three weeks).
 // ponytail: a plan changed while the app stays closed reaches them only
 // through the background check, which iOS runs when it pleases.
-export async function homeAlertOn(): Promise<boolean> {
-  return (await AsyncStorage.getItem(HOME_KEY)) !== '0';
+// Minutes before the last bell; 0 is off. Fifteen until chosen otherwise.
+export async function homeAlertAhead(): Promise<number> {
+  const saved = await AsyncStorage.getItem(HOME_KEY);
+  return saved === '0' ? 0 : saved === '30' ? 30 : 15;
 }
 
 async function clearHome(prefix: string): Promise<void> {
@@ -97,15 +98,16 @@ export async function planHome(snapshot: Snapshot, username: string): Promise<vo
   if (!native || !username) return;
   try {
     await clearHome(`home:${username}:`);
-    if (!(await homeAlertOn())) return;
+    const ahead = await homeAlertAhead();
+    if (!ahead) return;
     for (const bell of lastBells(snapshot.timetable)) {
       const [y, m, d] = bell.date.split('-').map(Number);
       const [h, min] = bell.to.split(':').map(Number);
-      const at = new Date(y, m - 1, d, h, min - HOME_AHEAD_MINUTES);
+      const at = new Date(y, m - 1, d, h, min - ahead);
       if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) continue;
       await Notifications.scheduleNotificationAsync({
         identifier: `home:${username}:${bell.date}`,
-        content: { title: `${snapshot.student.firstName} ${t.homeSoonBody}`, body: t.homeSoon, sound: true },
+        content: { title: `${snapshot.student.firstName} ${t.homeSoonBody}`, body: `${t.homeSoon} ${ahead} ${t.min}`, sound: true },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
       });
     }
@@ -119,9 +121,9 @@ export async function forgetHome(username: string): Promise<void> {
   await clearHome(`home:${username}:`).catch(() => undefined);
 }
 
-export async function setHomeAlert(on: boolean, snapshot: Snapshot | null, username: string): Promise<void> {
-  await AsyncStorage.setItem(HOME_KEY, on ? '1' : '0');
-  if (!on) await clearHome('home:').catch(() => undefined);
+export async function setHomeAlert(ahead: number, snapshot: Snapshot | null, username: string): Promise<void> {
+  await AsyncStorage.setItem(HOME_KEY, String(ahead));
+  if (!ahead) await clearHome('home:').catch(() => undefined);
   else if (snapshot) await planHome(snapshot, username);
 }
 

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
-import { Alert, LayoutAnimation, Pressable, Switch, View } from 'react-native';
+import { Alert, LayoutAnimation, Pressable, View } from 'react-native';
 
 import { clock, parseDate, shortDate, when } from '../dates';
 import { t } from '../i18n';
@@ -141,6 +141,7 @@ function SettingsContent() {
       <Txt style={{ fontSize: 16, color: th.ink2 }}>{value}</Txt>
     </View>
   );
+  const aheadLabel = (ahead: number) => (ahead ? `${ahead} ${t.homeAlertAhead}` : t.homeAlertOff);
   const synced = snapshot ? `${when(iso(new Date(snapshot.fetchedAt)))}, ${clock(new Date(snapshot.fetchedAt))}` : t.never;
   const box = { marginHorizontal: 16, paddingHorizontal: 16 };
   return (
@@ -154,13 +155,12 @@ function SettingsContent() {
       <Card style={box}>
         {row(t.lastSync, synced, true)}
         {notifications === null ? null : row(t.notifications, notifications ? t.notifOn : t.notifOff)}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 60, borderTopWidth: 1, borderTopColor: th.line }}>
-          <View style={{ flex: 1 }}>
-            <Txt style={{ fontSize: 16, fontWeight: '600' }}>{t.homeAlert}</Txt>
-            <Txt numberOfLines={1} style={{ fontSize: 13, color: th.ink2 }}>{t.homeAlertHint}</Txt>
-          </View>
-          <Switch value={homeAlert} onValueChange={setHomeAlert} trackColor={{ true: th.accent }} accessibilityLabel={t.homeAlert} />
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => Alert.alert(t.homeAlert, t.homeAlertAsk, [...[0, 15, 30].map((ahead) => ({ text: aheadLabel(ahead), onPress: () => setHomeAlert(ahead) })), { text: t.cancel, style: 'cancel' as const }])}
+        >
+          {row(t.homeAlert, aheadLabel(homeAlert))}
+        </Pressable>
       </Card>
       <Label>{t.account}</Label>
       <Card style={box}>

@@ -9,7 +9,7 @@ import { backend, DEMO } from './backend';
 import type { Mailbox, Snapshot } from './librus/api';
 import { LibrusError, type ErrorKind } from './librus/http';
 import type { FullMessage, MessageItem } from './librus/parse';
-import { CREDENTIALS_KEY, SNAPSHOT_KEY, disableNotifications, enableNotifications, forgetHome, homeAlertOn, planHome, setBadge, setHomeAlert as saveHomeAlert } from './notify';
+import { CREDENTIALS_KEY, SNAPSHOT_KEY, disableNotifications, enableNotifications, forgetHome, homeAlertAhead, planHome, setBadge, setHomeAlert as saveHomeAlert } from './notify';
 
 const SEEN_KEY = 'seenGrades.v1';
 // Every child is a Synergia login of its own. All of them are kept in the
@@ -51,9 +51,9 @@ interface AppValue {
   seenGrades: Set<number>;
   // null: not known yet, or no notifications on this platform.
   notifications: boolean | null;
-  // The reminder 15 minutes before the last lesson ends.
-  homeAlert: boolean;
-  setHomeAlert: (on: boolean) => void;
+  // Minutes before the last lesson ends at which the phone reminds; 0 is off.
+  homeAlert: number;
+  setHomeAlert: (ahead: number) => void;
   tab: number;
   stack: Route[];
   // null on success; `detail` is a technical line without any credentials.
@@ -108,9 +108,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [problemDetail, setProblemDetail] = useState('');
   const [seenGrades, setSeenGrades] = useState<Set<number>>(new Set());
   const [notifications, setNotifications] = useState<boolean | null>(null);
-  const [homeAlert, setHomeAlertState] = useState(true);
+  const [homeAlert, setHomeAlertState] = useState(15);
   useEffect(() => {
-    void homeAlertOn().then(setHomeAlertState);
+    void homeAlertAhead().then(setHomeAlertState);
   }, []);
   const [tab, setTabState] = useState(0);
   const [stack, setStack] = useState<Route[]>([]);
@@ -291,9 +291,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       seenGrades,
       notifications,
       homeAlert,
-      setHomeAlert: (on: boolean) => {
-        setHomeAlertState(on);
-        void saveHomeAlert(on, snapshotRef.current, usernameRef.current);
+      setHomeAlert: (ahead: number) => {
+        setHomeAlertState(ahead);
+        void saveHomeAlert(ahead, snapshotRef.current, usernameRef.current);
       },
       tab,
       stack,
