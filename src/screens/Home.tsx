@@ -12,7 +12,7 @@ import { KidsLoader } from '../Mascot';
 import { abbr, gradesFor, look, moment, openDay, testFor, type Moment } from '../plan';
 import { useApp } from '../store';
 import { useTheme, type Cat } from '../theme';
-import { Body, Card, Center, KidPhoto, Sheet, Txt, type IconName } from '../ui';
+import { Body, Card, Center, GLASS, Glass, KidPhoto, Sheet, Txt, type IconName } from '../ui';
 
 const GAP = 6;
 const hm = (value: string) => value.replace(/^0/, '');
@@ -67,7 +67,7 @@ export function Home() {
 
   // What is left for the plan between the two rows above it and the tab bar.
   const room = height - (insets.top + 6) - 40 - 10 - 56 - 10 - (insets.bottom + 110) - (problem ? 50 : 0);
-  const rowH = Math.max(44, Math.min(60, Math.floor((room - (m.kind === 'break' ? 26 + GAP : 0)) / Math.max(lessons.length, 1)) - GAP));
+  const rowH = Math.max(46, Math.min(62, Math.floor((room - (m.kind === 'break' ? 26 + GAP : 0)) / Math.max(lessons.length, 1)) - GAP));
 
   const d0 = day(days[0]);
   const d4 = day(days[4]);
@@ -78,7 +78,7 @@ export function Home() {
       <Ionicons name={icon} size={22} color={th.ink} />
     </Pressable>
   );
-  const chip = (icon: IconName | 'missed', count: number, label: string, onPress: () => void) => (
+  const chip = (icon: IconName | 'missed' | 'notebook', count: number, label: string, onPress: () => void) => (
     <Card onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20 }}>
       {icon === 'missed' ? (
         // The calendar of the plan with its dates crossed out: a day missed.
@@ -88,6 +88,8 @@ export function Home() {
             <View key={angle} style={{ position: 'absolute', left: 9.5 - 3.3, top: 11.6 - 0.6, width: 6.6, height: 1.2, borderRadius: 1, backgroundColor: th.ink, transform: [{ rotate: angle }] }} />
           ))}
         </View>
+      ) : icon === 'notebook' ? (
+        <MaterialCommunityIcons name="notebook-edit-outline" size={20} color={th.ink} accessibilityLabel={label} />
       ) : (
         <Ionicons name={icon} size={19} color={th.ink} accessibilityLabel={label} />
       )}
@@ -100,7 +102,7 @@ export function Home() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16 }}>
         {chip('megaphone-outline', unread, t.notices, () => push({ name: 'notices' }))}
         {chip('missed', missed, t.attendance, () => push({ name: 'attendance' }))}
-        {chip('pencil-outline', todo, t.homework, () => push({ name: 'tasks' }))}
+        {chip('notebook', todo, t.homework, () => push({ name: 'tasks' }))}
         <Card onPress={kids.length > 1 ? () => setChoosing(true) : undefined} style={{ marginLeft: 'auto', flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingLeft: 5, paddingRight: 12, borderRadius: 20 }}>
           <KidPhoto kid={kids.find((k) => k.username === username)} name={snapshot.student.firstName} size={30} />
           <Txt numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: '700' }}>{[snapshot.student.firstName, snapshot.student.className].filter(Boolean).join(' · ')}</Txt>
@@ -132,7 +134,8 @@ export function Home() {
             const on = d === shown;
             const list = snapshot.timetable[d] ?? [];
             return (
-              <Pressable key={d} onPress={() => setPicked(d)} accessibilityState={{ selected: on }} style={{ flex: 1, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? th.accentSoft : 'transparent' }}>
+              <Pressable key={d} onPress={() => setPicked(d)} accessibilityState={{ selected: on }} style={{ flex: 1, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on && !GLASS ? th.accentSoft : 'transparent' }}>
+                {on ? <Glass radius={18} tint={th.accentSoft} /> : null}
                 <Txt numberOfLines={1} style={{ fontSize: 11, lineHeight: 14, fontWeight: '700', color: on && ahead && d === tomorrow ? th.cat.g.fg : d === today ? th.accent : th.ink2 }}>{on && ahead && d === tomorrow ? t.tomorrow : weekday(day(d))}</Txt>
                 <Txt style={{ fontSize: 18, lineHeight: 22, fontWeight: '800' }}>{day(d).getDate()}</Txt>
                 <View style={{ flexDirection: 'row', gap: 3, height: 5, marginTop: 1 }}>
@@ -289,10 +292,10 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
   const lk = look(lesson.subject);
   const tone = th.cat[lk.cat];
   const swapped = Boolean(lesson.was) && lesson.was !== lesson.subject;
-  const name = { fontSize: 16, lineHeight: 20, fontWeight: '600' as const, letterSpacing: 0.2 };
+  const name = { fontSize: 17, lineHeight: 22, fontWeight: '600' as const, letterSpacing: 0.2 };
   const inner = (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, opacity: dim ? 0.5 : 1 }}>
-      <SubjectIcon subject={lesson.subject} size={28} color={lesson.canceled ? th.ink3 : tone.fg} />
+      <SubjectIcon subject={lesson.subject} size={32} color={lesson.canceled ? th.ink3 : tone.fg} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt numberOfLines={1} adjustsFontSizeToFit={swapped} minimumFontScale={0.7} style={[name, lesson.canceled && { color: th.ink2, textDecorationLine: 'line-through' }]}>
           {swapped ? <Txt style={[name, { color: th.ink3, textDecorationLine: 'line-through' }]}>{lesson.was.toUpperCase()}</Txt> : null}
@@ -301,9 +304,9 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
         </Txt>
         {/* Time and room on the left, what is special about the lesson on the right. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 22 }}>
-          <Txt numberOfLines={1} style={{ flex: 1, fontSize: 14, lineHeight: 18, color: th.ink2 }}>{[span(lesson), lesson.room ? `s. ${lesson.room}` : ''].filter(Boolean).join(' · ')}</Txt>
+          <Txt numberOfLines={1} style={{ flex: 1, fontSize: 15, lineHeight: 19, color: th.ink2 }}>{[span(lesson), lesson.room ? `s. ${lesson.room}` : ''].filter(Boolean).join(' · ')}</Txt>
           {lesson.canceled ? <Mark cat="t">{t.odwolana}</Mark> : null}
-          {test ? <Mark cat="t" icon="pencil">{test.category || t.tests}</Mark> : null}
+          {test ? <Mark cat="t" icon="pencil">{(test.category || t.tests).trim().split(/\s+/)[0]}</Mark> : null}
           {lesson.substitution && !lesson.canceled && !swapped ? <Mark cat="m">{t.substitution}</Mark> : null}
         </View>
       </View>
@@ -323,7 +326,9 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
     <Card onPress={onPress} style={[box, live && { overflow: 'hidden' }]}>
       {live ? (
         <>
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(live.part * 100).toFixed(1)}%` as `${number}%`, backgroundColor: `${tone.fg}55`, borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.55)' }} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: 2, top: 2, right: 2, bottom: 2, borderRadius: 16, overflow: 'hidden' }}>
+            <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(live.part * 100).toFixed(1)}%` as `${number}%`, backgroundColor: `${tone.fg}55`, borderRightWidth: 1.5, borderRightColor: tone.fg }} />
+          </View>
           <Ring color={tone.fg} />
         </>
       ) : null}
@@ -336,9 +341,12 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
 function BreakRow({ m }: { m: Extract<Moment, { kind: 'break' }> }) {
   const th = useTheme();
   return (
-    <View style={{ height: 26, borderRadius: 13, overflow: 'hidden', backgroundColor: th.track, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 }}>
+    <View style={{ height: 26, borderRadius: 13, overflow: 'hidden', backgroundColor: th.track, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 12 }}>
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(m.part * 100).toFixed(1)}%` as `${number}%`, backgroundColor: th.accentSoft }} />
-      <Ionicons name="cafe-outline" size={14} color={th.accent} />
+      {/* As wide as a subject icon, so the cup stands on the same axis. */}
+      <View style={{ width: 32, alignItems: 'center' }}>
+        <Ionicons name="cafe-outline" size={15} color={th.accent} />
+      </View>
       <Txt style={{ flex: 1, fontSize: 12, fontWeight: '800', color: th.accent }}>{m.first ? t.beforeLessons : t.breakNow}</Txt>
       <Txt style={{ fontSize: 12, fontWeight: '700' }}>{`${m.left} ${t.min} ${t.toLesson}`}</Txt>
     </View>

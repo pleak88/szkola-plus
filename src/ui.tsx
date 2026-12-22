@@ -32,7 +32,7 @@ export function Background({ children }: { children: React.ReactNode }) {
 
 // iOS 26 liquid glass behind a card, the bar or a control; on older systems
 // (and in the browser) the plain translucent fill.
-const GLASS = isLiquidGlassAvailable();
+export const GLASS = isLiquidGlassAvailable();
 
 // `clear`: over a coloured block, so the colour stays and only the glass
 // rim and shine are added.

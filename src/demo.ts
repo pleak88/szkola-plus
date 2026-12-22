@@ -58,7 +58,7 @@ const snapshot = (): Snapshot => ({
   ],
   timetable,
   events: [
-    { id: 3, date: today, timeFrom: '', subject: 'Język angielski', category: 'Sprawdzian', content: 'Unit 4: czasy przeszłe, słownictwo ze stron 52–58.' },
+    { id: 3, date: today, timeFrom: '', subject: 'Język angielski', category: 'Sprawdzian wiadomości', content: 'Unit 4: czasy przeszłe, słownictwo ze stron 52–58.' },
     { id: 1, date: day(3), timeFrom: '08:55', subject: 'Język angielski', category: 'Sprawdzian', content: 'Unit 4' },
     { id: 2, date: day(6), timeFrom: '', subject: 'Geografia', category: 'Kartkówka', content: 'Mapa Europy' },
   ],
