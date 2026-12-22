@@ -26,3 +26,16 @@ export function Drawn({ name, size, color }: { name: DrawnName; size: number; co
     </Svg>
   );
 }
+
+// Two arrows going round between the corners of a square: what stood in one
+// corner has been replaced by what stands in the other.
+export function SwapArrows({ size, color }: { size: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M19 4.5a8.5 8.5 0 0 1 8.5 8.5" />
+      <Path d="M24.7 10.6l2.8 2.9 2.8-2.9" />
+      <Path d="M13 27.5a8.5 8.5 0 0 1-8.5-8.5" />
+      <Path d="M1.7 21.4l2.8-2.9 2.8 2.9" />
+    </Svg>
+  );
+}

@@ -9,7 +9,7 @@ import { iso, monday } from '../librus/api';
 import { isBadGrade, type Grade, type Lesson, type SchoolEvent } from '../librus/parse';
 import { KidsLoader } from '../Mascot';
 import { abbr, gradesFor, look, moment, openDay, testFor, type Moment, unexcused } from '../plan';
-import { Drawn, isDrawn } from '../icons';
+import { Drawn, isDrawn, SwapArrows } from '../icons';
 import { useApp } from '../store';
 import { useTheme, type Cat } from '../theme';
 import { Body, Card, Center, GLASS, Glass, KidPhoto, Sheet, Txt, type IconName } from '../ui';
@@ -298,7 +298,22 @@ function LessonRow({ lesson, h, live, dim, test, grades, onPress }: { lesson: Le
   const name = { fontSize: 17, lineHeight: 22, fontWeight: '600' as const, letterSpacing: 0.2 };
   const inner = (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, opacity: dim ? 0.5 : 1 }}>
-      <SubjectIcon subject={lesson.subject} size={32} color={lesson.canceled ? th.ink3 : tone.fg} />
+      {swapped && !lesson.canceled ? (
+        // The planned subject in one corner, the one held instead in the other.
+        <View style={{ width: 32, height: 32 }}>
+          <View style={{ position: 'absolute', left: 0, top: 0 }}>
+            <SubjectIcon subject={lesson.was} size={15} />
+          </View>
+          <View style={{ position: 'absolute', right: 0, bottom: 0 }}>
+            <SubjectIcon subject={lesson.subject} size={18} color={tone.fg} />
+          </View>
+          <View style={{ position: 'absolute' }}>
+            <SwapArrows size={32} color={th.ink2} />
+          </View>
+        </View>
+      ) : (
+        <SubjectIcon subject={lesson.subject} size={32} color={lesson.canceled ? th.ink3 : tone.fg} />
+      )}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt numberOfLines={1} adjustsFontSizeToFit={swapped} minimumFontScale={0.7} style={[name, lesson.canceled && { color: th.ink2, textDecorationLine: 'line-through' }]}>
           {swapped ? <Txt style={[name, { color: th.ink3, textDecorationLine: 'line-through' }]}>{lesson.was.toUpperCase()}</Txt> : null}
