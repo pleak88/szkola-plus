@@ -30,12 +30,6 @@ export function moment(lessons: Lesson[], now: number): Moment {
   return { kind: 'none' };
 }
 
-// The day the plan opens on: today while a lesson is still ahead or going
-// on, otherwise the next day with lessons.
-export function openDay(timetable: Record<string, Lesson[]>, today: string, time: string): string | undefined {
-  return Object.keys(timetable).sort().find((d) => d >= today && timetable[d].some((l) => !l.canceled && (d > today || l.to > time)));
-}
-
 // When each school day is over: the end of its last lesson that takes place.
 export function lastBells(timetable: Record<string, Lesson[]>): { date: string; to: string }[] {
   return Object.keys(timetable)

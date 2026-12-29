@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, LayoutAnimation, Pressable, View } from 'react-native';
 
-import { parseDate, shortDate, when } from '../dates';
+import { clock, parseDate, shortDate, when } from '../dates';
 import { t } from '../i18n';
 import { iso } from '../librus/api';
+import { lastCheck, type LastCheck } from '../notify';
 import { useApp } from '../store';
 import { Avatar } from './Messages';
 import { useTheme } from '../theme';
@@ -142,6 +143,13 @@ function SettingsContent() {
     </View>
   );
   const [choosing, setChoosing] = useState(false);
+  const [check, setCheck] = useState<LastCheck | null>(null);
+  useEffect(() => {
+    void lastCheck().then(setCheck);
+  }, []);
+  const checked = check
+    ? `${t.bgCheck}: ${when(iso(new Date(check.at)))}, ${clock(new Date(check.at))}${check.ok ? (check.messages ? '' : ` · ${t.bgCheckNoMessages}`) : ` · ${t.bgCheckFailed}`}`
+    : t.bgCheckNever;
   const box = { marginHorizontal: 16, paddingHorizontal: 16 };
   return (
     <>
@@ -156,6 +164,7 @@ function SettingsContent() {
         <Txt style={{ fontSize: 16, color: th.ink2 }}>{homeAlert ? `${homeAlert} ${t.min}` : t.homeAlertOffShort}</Txt>
         <Chevron />
       </Card>
+      {notifications === null ? null : <Txt style={{ marginHorizontal: 20, marginTop: 8, fontSize: 13, lineHeight: 18, color: th.ink3 }}>{checked}</Txt>}
       <Sheet visible={choosing} onClose={() => setChoosing(false)}>
         <View style={{ paddingHorizontal: 22 }}>
         <Txt style={{ fontSize: 20, fontWeight: '700', marginBottom: 6 }}>{t.homeAlert}</Txt>

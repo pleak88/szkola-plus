@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Lesson } from './librus/parse.ts';
-import { abbr, lastBells, look, unexcused, moment, openDay, testFor } from './plan.ts';
+import { abbr, lastBells, look, unexcused, moment, testFor } from './plan.ts';
 
 const l = (from: string, to: string, subject: string, extra: Partial<Lesson> = {}): Lesson => ({ no: 1, from, to, subject, teacher: '', room: '', canceled: false, substitution: false, note: '', was: '', ...extra });
 const day = [l('08:00', '08:45', 'Matematyka'), l('08:55', '09:40', 'Muzyka', { canceled: true }), l('09:50', '10:35', 'Język polski')];
@@ -15,12 +15,6 @@ test('the clock inside the day: lesson, break, before and after', () => {
   assert.equal(moment(day, 7 * 60 + 30).kind, 'break');
   assert.equal(moment(day, 6 * 60).kind, 'none');
   assert.equal(moment(day, 10 * 60 + 35).kind, 'none');
-});
-
-test('the plan opens on today until the last lesson ends, then on the next school day', () => {
-  const tt = { '2026-12-21': day, '2026-12-22': [], '2026-12-23': day };
-  assert.equal(openDay(tt, '2026-12-21', '10:00'), '2026-12-21');
-  assert.equal(openDay(tt, '2026-12-21', '10:35'), '2026-12-23');
 });
 
 test('a test is tied to its lesson; languages share an icon family', () => {

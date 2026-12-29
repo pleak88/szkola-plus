@@ -35,8 +35,12 @@ function useValues(count: number): Animated.Value[] {
   return useRef(Array.from({ length: count }, () => new Animated.Value(0))).current;
 }
 
+// The launch scene was drawn at full length; PACE plays it faster without
+// changing what happens in it.
+const PACE = 0.55;
+
 function run(value: Animated.Value, delay: number, duration: number, easing: (t: number) => number) {
-  return Animated.timing(value, { toValue: 1, delay, duration, easing, useNativeDriver: true });
+  return Animated.timing(value, { toValue: 1, delay: delay * PACE, duration: duration * PACE, easing, useNativeDriver: true });
 }
 
 const NAME = ['S', 'z', 'k', 'o', 'ł', 'a', '+'];
@@ -44,7 +48,7 @@ const RAYS = ['0deg', '45deg', '-45deg', '90deg', '-90deg'];
 
 // Launch: the screen is white because the figures fill it, they fall back
 // into place, clap, the 5 and the plus fly out, and the name turns up letter
-// by letter. About 2.3 s, then the scene fades into the app.
+// by letter. About 1.3 s, then the scene fades into the app.
 export function Splash({ onDone }: { onDone: () => void }) {
   const { width, height } = useWindowDimensions();
   const size = Math.min(width * 0.77, 320);
@@ -53,7 +57,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     let alive = true;
-    const leave = () => Animated.timing(out, { toValue: 1, duration: 280, delay: 350, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => alive && onDone());
+    const leave = () => Animated.timing(out, { toValue: 1, duration: 200, delay: 120, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => alive && onDone());
     void AccessibilityInfo.isReduceMotionEnabled()
       .catch(() => false)
       .then((reduced) => {

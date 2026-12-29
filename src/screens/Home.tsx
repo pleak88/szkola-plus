@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock, parseDate, shortDate, weekday, when } from '../dates';
@@ -8,7 +9,7 @@ import { t } from '../i18n';
 import { iso, monday } from '../librus/api';
 import { isBadGrade, type Grade, type Lesson, type SchoolEvent } from '../librus/parse';
 import { KidsLoader } from '../Mascot';
-import { abbr, gradesFor, look, moment, openDay, testFor, type Moment, unexcused } from '../plan';
+import { abbr, gradesFor, look, moment, testFor, type Moment, unexcused } from '../plan';
 import { Drawn, isDrawn, SwapArrows } from '../icons';
 import { useApp } from '../store';
 import { useTheme, type Cat } from '../theme';
@@ -35,6 +36,15 @@ export function Home() {
   // The day chosen by hand; until then the plan picks the day itself.
   const [picked, setPicked] = useState<string | null>(null);
   const [week, setWeek] = useState(false);
+  // Every time the app is opened it shows the day it is, whatever was left on screen.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      setPicked(null);
+      setWeek(false);
+    });
+    return () => sub.remove();
+  }, []);
   const [open, setOpen] = useState<{ lesson: Lesson; date: string } | null>(null);
   const [choosing, setChoosing] = useState(false);
 
@@ -48,8 +58,8 @@ export function Home() {
   const first = monday(now);
   first.setDate(first.getDate() - 7);
   const all = Array.from({ length: 15 }, (_, i) => iso(new Date(first.getFullYear(), first.getMonth(), first.getDate() + Math.floor(i / 5) * 7 + (i % 5))));
-  const next = openDay(snapshot.timetable, today, time);
-  const auto = next && all.includes(next) ? next : (all.find((d) => d >= today) ?? all[14]);
+  // Today; at the weekend, the school day that comes next.
+  const auto = all.find((d) => d >= today) ?? all[14];
   const shown = picked ?? auto;
   const at = all.indexOf(shown);
   const days = all.slice(at - (at % 5), at - (at % 5) + 5);
@@ -169,7 +179,7 @@ export function Home() {
                   lesson={l} h={rowH} live={m.kind === 'lesson' && m.index === index ? m : null}
                   dim={shown < today || (shown === today && l.to !== '' && l.to <= time)}
                   test={testFor(l, lessons, snapshot.events, shown)} grades={gradesFor(l, snapshot.grades, shown)}
-                  onPress={() => setOpen({ lesson: l, date: shown })}
+                  onPress={() => (void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}), setOpen({ lesson: l, date: shown }))}
                 />
               </React.Fragment>
             ))}

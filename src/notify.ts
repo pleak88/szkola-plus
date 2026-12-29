@@ -12,7 +12,7 @@ import { Platform } from 'react-native';
 
 import { changes } from './changes';
 import { t } from './i18n';
-import { loadSnapshot, type Snapshot } from './librus/api';
+import { loadMessages, loadSnapshot, type Snapshot } from './librus/api';
 import { setCredentials } from './librus/http';
 import { lastBells } from './plan';
 
@@ -21,6 +21,22 @@ export const SNAPSHOT_KEY = 'snapshot.v1';
 const TASK = 'szkola-plus-check';
 const MIN_INTERVAL_MINUTES = 15;
 const HOME_KEY = 'homeAlert.v1';
+const CHECK_KEY = 'bgcheck.v1';
+
+// When iOS last ran the background check and whether the messages loaded:
+// the only way to tell, on the phone, that the check runs at all.
+export interface LastCheck {
+  at: number;
+  ok: boolean;
+  messages: boolean;
+}
+
+export async function lastCheck(): Promise<LastCheck | null> {
+  const saved = await AsyncStorage.getItem(CHECK_KEY).catch(() => null);
+  return saved ? (JSON.parse(saved) as LastCheck) : null;
+}
+
+const note = (ok: boolean, messages: boolean) => AsyncStorage.setItem(CHECK_KEY, JSON.stringify({ at: Date.now(), ok, messages })).catch(() => undefined);
 const native = Platform.OS === 'ios' && process.env.EXPO_PUBLIC_DEMO !== '1';
 
 if (native) {
@@ -34,17 +50,25 @@ if (native) {
       if (!stored || !cached) return BackgroundTask.BackgroundTaskResult.Success;
       const who = JSON.parse(stored) as { username: string; password: string };
       setCredentials(who);
-      const next = await loadSnapshot();
+      const prev = JSON.parse(cached) as Snapshot;
+      let next = await loadSnapshot();
+      const loaded = next.messages.available;
+      // Messages often fail on the first try. Ask once more; if they still do
+      // not come, keep the ones known, so a new one is still new next time
+      // instead of the list being wiped.
+      if (!loaded) next = { ...next, messages: await loadMessages().catch(() => prev.messages) };
       // The plan may have changed since the app was last open.
       await planHome(next, who.username);
       const titles = { grade: t.notifGrade, message: t.notifMessage, notice: t.notifNotice, event: t.notifEvent };
-      for (const change of changes(JSON.parse(cached) as Snapshot, next, titles)) {
-        await Notifications.scheduleNotificationAsync({ content: { title: change.title, body: change.body }, trigger: null });
+      for (const change of changes(prev, next, titles)) {
+        await Notifications.scheduleNotificationAsync({ content: { title: change.title, body: change.body, sound: true }, trigger: null });
       }
       await AsyncStorage.setItem(SNAPSHOT_KEY, JSON.stringify(next));
       await Notifications.setBadgeCountAsync(next.messages.unread);
+      await note(true, loaded || next.messages.available);
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {
+      await note(false, false);
       return BackgroundTask.BackgroundTaskResult.Failed;
     }
   });
